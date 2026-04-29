@@ -1,198 +1,135 @@
 <script setup>
-import { ref } from 'vue';
-import ApplicationLogo from '@/Components/ApplicationLogo.vue';
-import Dropdown from '@/Components/Dropdown.vue';
-import DropdownLink from '@/Components/DropdownLink.vue';
-import NavLink from '@/Components/NavLink.vue';
-import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
-import { Link } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { Link, usePage, router } from '@inertiajs/vue3';
+import { useQueueStore } from '@/Stores/queueStore';
+import { useTabStore } from '@/Stores/tabStore';
 
-const showingNavigationDropdown = ref(false);
+const page = usePage();
+const queueStore = useQueueStore();
+const tabStore = useTabStore();
+
+const user = computed(() => page.props.auth.user);
+const gameAccounts = computed(() => page.props.auth.gameAccounts);
+const conversations = computed(() => page.props.auth.conversations);
+const activeLobby = computed(() => page.props.auth.activeLobby);
+
+const queueForm = ref({
+    game_account_id: '',
+    mood: 'casual',
+    mic_required: false,
+    language: 'en',
+});
+
+const toggleQueue = () => {
+    if (activeLobby.value) {
+        router.visit(route('chat.show', activeLobby.value.id));
+        return;
+    }
+    if (queueStore.isInQueue) {
+        router.post(route('queue.leave'), {}, { onSuccess: () => queueStore.stopQueue() });
+    } else {
+        router.post(route('queue.join'), queueForm.value, { onSuccess: () => queueStore.startQueue() });
+    }
+};
+
+const openChat = (conv) => {
+    tabStore.addTab(conv);
+    router.visit(route('chat.show', conv.id));
+};
+
+const handleCloseTab = (id) => {
+    const isCurrentTab = route().current('chat.show', { conversation: id });
+    tabStore.removeTab(id);
+    if (isCurrentTab) {
+        const nextTab = tabStore.openTabs[0];
+        router.visit(nextTab ? route('chat.show', nextTab.id) : route('dashboard'));
+    }
+};
 </script>
 
 <template>
-    <div>
-        <div class="min-h-screen bg-gray-100 dark:bg-gray-900">
-            <nav
-                class="border-b border-gray-100 bg-white dark:border-gray-700 dark:bg-gray-800"
-            >
-                <!-- Primary Navigation Menu -->
-                <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <div class="flex h-16 justify-between">
-                        <div class="flex">
-                            <!-- Logo -->
-                            <div class="flex shrink-0 items-center">
-                                <Link :href="route('dashboard')">
-                                    <ApplicationLogo
-                                        class="block h-9 w-auto fill-current text-gray-800 dark:text-gray-200"
-                                    />
-                                </Link>
-                            </div>
+    <div class="flex h-screen bg-gray-900 text-gray-100 overflow-hidden font-sans">
 
-                            <!-- Navigation Links -->
-                            <div
-                                class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex"
-                            >
-                                <NavLink
-                                    :href="route('dashboard')"
-                                    :active="route().current('dashboard')"
-                                >
-                                    Dashboard
-                                </NavLink>
-                            </div>
-                        </div>
+        <aside class="w-64 bg-gray-800 border-r border-gray-700 flex flex-col p-4 shadow-xl">
+            <div class="mb-8 flex items-center space-x-2">
+                <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center font-bold">JG</div>
+                <span class="text-xl font-black tracking-tight uppercase">Josip Gaming</span>
+            </div>
 
-                        <div class="hidden sm:ms-6 sm:flex sm:items-center">
-                            <!-- Settings Dropdown -->
-                            <div class="relative ms-3">
-                                <Dropdown align="right" width="48">
-                                    <template #trigger>
-                                        <span class="inline-flex rounded-md">
-                                            <button
-                                                type="button"
-                                                class="inline-flex items-center rounded-md border border-transparent bg-white px-3 py-2 text-sm font-medium leading-4 text-gray-500 transition duration-150 ease-in-out hover:text-gray-700 focus:outline-none dark:bg-gray-800 dark:text-gray-400 dark:hover:text-gray-300"
-                                            >
-                                                {{ $page.props.auth.user.name }}
+            <div class="flex-1 space-y-6">
+                <button @click="toggleQueue"
+                    :class="['w-full py-4 rounded-xl font-black text-xs transition-all shadow-lg',
+                    activeLobby ? 'bg-indigo-600 border-2 border-indigo-400' :
+                    (queueStore.isInQueue ? 'bg-red-500 animate-pulse' : 'bg-blue-600 hover:bg-blue-700')]">
+                    <span v-if="activeLobby">GO TO LOBBY</span>
+                    <span v-else-if="queueStore.isInQueue">SEARCHING... {{ queueStore.formatTime(queueStore.timeElapsed) }}</span>
+                    <span v-else>START MATCHMAKING</span>
+                </button>
 
-                                                <svg
-                                                    class="-me-0.5 ms-2 h-4 w-4"
-                                                    xmlns="http://www.w3.org/2000/svg"
-                                                    viewBox="0 0 20 20"
-                                                    fill="currentColor"
-                                                >
-                                                    <path
-                                                        fill-rule="evenodd"
-                                                        d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-                                                        clip-rule="evenodd"
-                                                    />
-                                                </svg>
-                                            </button>
-                                        </span>
-                                    </template>
-
-                                    <template #content>
-                                        <DropdownLink
-                                            :href="route('profile.edit')"
-                                        >
-                                            Profile
-                                        </DropdownLink>
-                                        <DropdownLink
-                                            :href="route('logout')"
-                                            method="post"
-                                            as="button"
-                                        >
-                                            Log Out
-                                        </DropdownLink>
-                                    </template>
-                                </Dropdown>
-                            </div>
-                        </div>
-
-                        <!-- Hamburger -->
-                        <div class="-me-2 flex items-center sm:hidden">
-                            <button
-                                @click="
-                                    showingNavigationDropdown =
-                                        !showingNavigationDropdown
-                                "
-                                class="inline-flex items-center justify-center rounded-md p-2 text-gray-400 transition duration-150 ease-in-out hover:bg-gray-100 hover:text-gray-500 focus:bg-gray-100 focus:text-gray-500 focus:outline-none dark:text-gray-500 dark:hover:bg-gray-900 dark:hover:text-gray-400 dark:focus:bg-gray-900 dark:focus:text-gray-400"
-                            >
-                                <svg
-                                    class="h-6 w-6"
-                                    stroke="currentColor"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path
-                                        :class="{
-                                            hidden: showingNavigationDropdown,
-                                            'inline-flex':
-                                                !showingNavigationDropdown,
-                                        }"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M4 6h16M4 12h16M4 18h16"
-                                    />
-                                    <path
-                                        :class="{
-                                            hidden: !showingNavigationDropdown,
-                                            'inline-flex':
-                                                showingNavigationDropdown,
-                                        }"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M6 18L18 6M6 6l12 12"
-                                    />
-                                </svg>
-                            </button>
-                        </div>
+                <div class="space-y-4 p-3 bg-gray-900/50 rounded-lg border border-gray-700">
+                    <p class="text-[10px] text-gray-500 uppercase font-bold tracking-widest">Filters</p>
+                    <select v-model="queueForm.game_account_id" class="w-full bg-gray-800 border-none rounded text-xs">
+                        <option value="" disabled>Select Account</option>
+                        <option v-for="acc in gameAccounts" :key="acc.id" :value="acc.id">{{ acc.game_name }}</option>
+                    </select>
+                    <select v-model="queueForm.mood" class="w-full bg-gray-800 border-none rounded text-xs">
+                        <option value="casual">Casual</option>
+                        <option value="competitive">Competitive</option>
+                    </select>
+                    <div class="flex items-center justify-between px-1">
+                        <span class="text-xs text-gray-400">Mic Required</span>
+                        <input type="checkbox" v-model="queueForm.mic_required" class="rounded bg-gray-800 border-gray-600 text-blue-600" />
                     </div>
                 </div>
+            </div>
+        </aside>
 
-                <!-- Responsive Navigation Menu -->
-                <div
-                    :class="{
-                        block: showingNavigationDropdown,
-                        hidden: !showingNavigationDropdown,
-                    }"
-                    class="sm:hidden"
-                >
-                    <div class="space-y-1 pb-3 pt-2">
-                        <ResponsiveNavLink
-                            :href="route('dashboard')"
-                            :active="route().current('dashboard')"
-                        >
-                            Dashboard
-                        </ResponsiveNavLink>
-                    </div>
+        <main class="flex-1 flex flex-col bg-gray-900 relative">
+            <div class="h-10 bg-gray-800 flex items-center border-b border-gray-700 overflow-x-auto no-scrollbar">
+                <div v-for="tab in tabStore.openTabs" :key="tab.id"
+                    :class="['group flex items-center px-4 h-full border-r border-gray-700 text-sm cursor-pointer whitespace-nowrap',
+                    route().current('chat.show', tab.id) ? 'bg-gray-900 text-blue-400 border-t-2 border-t-blue-500 font-bold' : 'text-gray-500 hover:bg-gray-700']">
+                    <span @click="router.visit(route('chat.show', tab.id))">{{ tab.name }}</span>
+                    <button @click.stop="handleCloseTab(tab.id)" class="ml-3 opacity-0 group-hover:opacity-100 hover:text-red-500">×</button>
+                </div>
+            </div>
+            <div class="flex-1 overflow-y-auto"><slot /></div>
+        </main>
 
-                    <!-- Responsive Settings Options -->
-                    <div
-                        class="border-t border-gray-200 pb-1 pt-4 dark:border-gray-600"
-                    >
-                        <div class="px-4">
-                            <div
-                                class="text-base font-medium text-gray-800 dark:text-gray-200"
-                            >
-                                {{ $page.props.auth.user.name }}
-                            </div>
-                            <div class="text-sm font-medium text-gray-500">
-                                {{ $page.props.auth.user.email }}
-                            </div>
-                        </div>
-
-                        <div class="mt-3 space-y-1">
-                            <ResponsiveNavLink :href="route('profile.edit')">
-                                Profile
-                            </ResponsiveNavLink>
-                            <ResponsiveNavLink
-                                :href="route('logout')"
-                                method="post"
-                                as="button"
-                            >
-                                Log Out
-                            </ResponsiveNavLink>
+        <aside class="w-72 bg-gray-800 border-l border-gray-700 flex flex-col shadow-xl">
+            <div class="flex-1 p-4 space-y-8 overflow-y-auto">
+                <section>
+                    <p class="text-[10px] text-gray-500 uppercase font-bold mb-4 tracking-widest">Chats</p>
+                    <div class="space-y-1">
+                        <div v-for="conv in conversations" :key="conv.id" @click="openChat(conv)"
+                            class="p-2 rounded-lg hover:bg-gray-700 cursor-pointer transition flex justify-between items-center">
+                            <span class="text-sm">{{ conv.game_name || 'Group Chat' }}</span>
+                            <span v-if="conv.has_unread" class="w-2 h-2 bg-blue-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(59,130,246,0.8)]"></span>
                         </div>
                     </div>
-                </div>
-            </nav>
+                </section>
+                <section>
+                    <p class="text-[10px] text-gray-500 uppercase font-bold mb-4 tracking-widest">Friends</p>
+                    <p class="text-[11px] text-gray-600 italic">No friends</p>
+                </section>
+            </div>
 
-            <!-- Page Heading -->
-            <header
-                class="bg-white shadow dark:bg-gray-800"
-                v-if="$slots.header"
-            >
-                <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-                    <slot name="header" />
+            <div class="p-4 bg-gray-900 border-t border-gray-700 flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-[10px] font-bold">
+                        {{ user.name.substring(0, 2).toUpperCase() }}
+                    </div>
+                    <div class="leading-tight">
+                        <p class="text-xs font-bold">{{ user.name }}</p>
+                        <p class="text-[9px] text-green-500 font-bold uppercase tracking-widest">Online</p>
+                    </div>
                 </div>
-            </header>
-
-            <!-- Page Content -->
-            <main>
-                <slot />
-            </main>
-        </div>
+                <Link :href="route('profile.edit')" class="p-2 hover:bg-gray-800 rounded-lg text-gray-500 hover:text-white transition">⚙</Link>
+            </div>
+        </aside>
     </div>
 </template>
+
+<style scoped>
+.no-scrollbar::-webkit-scrollbar { display: none; }
+</style>

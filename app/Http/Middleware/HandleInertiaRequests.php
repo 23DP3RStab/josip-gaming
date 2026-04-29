@@ -7,32 +7,30 @@ use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
-    /**
-     * The root template that is loaded on the first page visit.
-     *
-     * @var string
-     */
     protected $rootView = 'app';
 
-    /**
-     * Determine the current asset version.
-     */
-    public function version(Request $request): ?string
-    {
-        return parent::version($request);
-    }
-
-    /**
-     * Define the props that are shared by default.
-     *
-     * @return array<string, mixed>
-     */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
+        $activeLobby = $user ? $user->conversations()
+            ->where('type', 'lobby')
+            ->first() : null;
+
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user,
+                'gameAccounts' => $user ? $user->gameAccounts : [],
+                'activeLobby' => $activeLobby,
+                'conversations' => $user ? $user->conversations()->with(['messages' => function($q) {
+                    $q->latest()->limit(1);
+                }])->get()->map(function($conv) use ($user) {
+                    $lastMsg = $conv->messages->first();
+                    $pivot = $conv->users->find($user->id)->pivot;
+                    $conv->has_unread = $lastMsg && (!$pivot->last_read_at || $lastMsg->created_at > $pivot->last_read_at);
+                    return $conv;
+                }) : [],
             ],
         ];
     }

@@ -9,9 +9,14 @@ class Conversation extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['type', 'game_name', 'status'];
+    protected $fillable = ['type', 'game_name', 'status', 'expires_at'];
 
     public function users() {
         return $this->belongsToMany(User::class);
+    }
+
+    public function messages()
+    {
+        return $this->hasMany(Message::class);
     }
 }

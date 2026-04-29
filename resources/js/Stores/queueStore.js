@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import axios from 'axios';
 import { router } from '@inertiajs/vue3';
+import { useTabStore } from './tabStore';
 
 export const useQueueStore = defineStore('queue', {
     state: () => ({
@@ -22,6 +23,15 @@ export const useQueueStore = defineStore('queue', {
                 const response = await axios.get(route('queue.status'));
                 if (response.data.matched) {
                     this.stopQueue();
+
+                    const tabStore = useTabStore();
+
+                    tabStore.addTab({
+                        id: response.data.lobby_id,
+                        game_name: response.data.game_name,
+                        type: 'lobby'
+                    });
+
                     router.visit(route('chat.show', response.data.lobby_id));
                 }
             } catch (error) {

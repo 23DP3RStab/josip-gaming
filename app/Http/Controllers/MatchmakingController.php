@@ -7,6 +7,7 @@ use App\Models\MatchQueue;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Conversation;
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 
 class MatchmakingController extends Controller
 {
@@ -46,7 +47,8 @@ class MatchmakingController extends Controller
             $conversation = Conversation::create([
                 'type' => 'lobby',
                 'game_name' => $gameName,
-                'status' => 'active'
+                'status' => 'active',
+                'expires_at' => Carbon::now()->addHours(12)
             ]);
 
             $conversation->users()->attach([$user1Queue->user_id, $user2Queue->user_id]);

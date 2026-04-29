@@ -3,6 +3,7 @@
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\MatchmakingController;
+use App\Http\Controllers\ChatController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
@@ -26,24 +27,30 @@ Route::middleware(['auth', 'verified'])->group(function () {
     })->name('dashboard');
 
     Route::get('/queue/status', function () {
-    if (!Auth::check()) {
-        return response()->json(['matched' => false]);
-    }
+        if (!Auth::check()) {
+            return response()->json(['matched' => false]);
+        }
 
-    $lobby = Auth::user()->conversations()
-        ->where('conversations.type', 'lobby')
-        ->where('conversations.status', 'active')
-        ->first();
+        $lobby = Auth::user()->conversations()
+            ->where('conversations.type', 'lobby')
+            ->where('conversations.status', 'active')
+            ->first();
 
-    return response()->json([
-        'matched' => !!$lobby,
-        'lobby_id' => $lobby?->id
-    ]);
-})->middleware(['auth'])->name('queue.status');
+        return response()->json([
+            'matched' => !!$lobby,
+            'lobby_id' => $lobby?->id,
+            'game_name' => $lobby?->game_name
+        ]);
+    })->middleware(['auth'])->name('queue.status');
 
     Route::post('/game-accounts', [GameAccountController::class, 'store'])->name('game-accounts.store');
     Route::post('/queue/join', [MatchmakingController::class, 'join'])->name('queue.join');
     Route::post('/queue/leave', [MatchmakingController::class, 'leave'])->name('queue.leave');
+    Route::get('/chat/{conversation}', [ChatController::class, 'show'])->name('chat.show');
+    Route::post('/chat/{conversation}/messages', [ChatController::class, 'storeMessage'])->name('chat.messages.store');
+    Route::post('/chat/{conversation}/leave', [ChatController::class, 'leave'])->name('chat.leave');
+    Route::post('/chat/{conversation}/vote-stay', [ChatController::class, 'voteToStay'])->name('chat.vote-stay');
+    Route::patch('/chat/{conversation}', [ChatController::class, 'update'])->name('chat.update');
 });
 
 Route::middleware('auth')->group(function () {
