@@ -12,7 +12,7 @@ class Conversation extends Model
     protected $fillable = ['type', 'game_name', 'status', 'expires_at'];
 
     public function users() {
-        return $this->belongsToMany(User::class);
+        return $this->belongsToMany(User::class)->withPivot('last_read_at')->withTimestamps();
     }
 
     public function messages()

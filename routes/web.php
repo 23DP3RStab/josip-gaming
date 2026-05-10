@@ -51,6 +51,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/chat/{conversation}/leave', [ChatController::class, 'leave'])->name('chat.leave');
     Route::post('/chat/{conversation}/vote-stay', [ChatController::class, 'voteToStay'])->name('chat.vote-stay');
     Route::patch('/chat/{conversation}', [ChatController::class, 'update'])->name('chat.update');
+    Route::post('/chat/{conversation}/read', [ChatController::class, 'markAsRead'])->name('chat.read');
+    Route::resource('game-accounts', GameAccountController::class)->only(['store', 'update', 'destroy']);
 });
 
 Route::middleware('auth')->group(function () {

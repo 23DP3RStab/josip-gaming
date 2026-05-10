@@ -90,6 +90,6 @@ class ChatController extends Controller
         $conversation->users()->updateExistingPivot(Auth::id(), [
             'last_read_at' => now()
         ]);
-        return back();
+        return response()->json(['success' => true]);
     }
 }

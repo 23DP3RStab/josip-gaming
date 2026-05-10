@@ -1,69 +1,110 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import DeleteUserForm from './Partials/DeleteUserForm.vue';
-import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
+import { Head, useForm, Link, usePage, router } from '@inertiajs/vue3';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm.vue';
-import { Head, useForm, Link } from '@inertiajs/vue3';
+import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
+import DeleteUserForm from './Partials/DeleteUserForm.vue';
+import { computed, ref, watch } from 'vue';
 
-const props = defineProps({
-    mustVerifyEmail: Boolean,
-    status: String,
-    gameAccounts: Array
+const page = usePage();
+const gameAccounts = computed(() => page.props.auth.gameAccounts);
+const availableGames = computed(() => page.props.auth.games);
+
+const gameForm = useForm({ game_id: '', rank_id: '', in_game_name: '' });
+
+const selectedGameRanks = computed(() => {
+    const game = availableGames.value.find(g => g.id === gameForm.game_id);
+    return game ? game.ranks : [];
 });
 
-const gameForm = useForm({ game_name: '', in_game_name: '', rank: '' });
-
-const addGame = () => {
-    gameForm.post(route('game-accounts.store'), { onSuccess: () => gameForm.reset() });
+const deleteAccount = (id) => {
+    if (confirm('Remove this game profile?')) {
+        router.delete(route('game-accounts.destroy', id));
+    }
 };
+
+const editingId = ref(null);
+const editForm = useForm({ rank_id: '', in_game_name: '' });
+
+const startEdit = (acc) => {
+    editingId.value = acc.id;
+    editForm.rank_id = acc.rank_id;
+    editForm.in_game_name = acc.in_game_name;
+};
+
+const submitUpdate = () => {
+    editForm.patch(route('game-accounts.update', editingId.value), {
+        onSuccess: () => editingId.value = null
+    });
+};
+
+defineProps({ mustVerifyEmail: Boolean, status: String });
 </script>
 
 <template>
     <Head title="Settings" />
     <AuthenticatedLayout>
-        <div class="p-8 max-w-4xl space-y-12">
-            <div>
-                <h1 class="text-3xl font-black text-white">App Settings</h1>
-                <p class="text-gray-500">Configure your identity and account preferences.</p>
+        <div class="p-8 max-w-4xl mx-auto space-y-12 pb-20">
+
+            <div class="flex justify-between items-center">
+                <h1 class="text-3xl font-black text-white">Settings</h1>
+                <Link :href="route('dashboard')" class="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-xs font-bold transition">← BACK</Link>
             </div>
 
             <section class="bg-gray-800 p-6 rounded-2xl border border-gray-700 shadow-xl">
-                <h2 class="text-lg font-bold mb-4 flex items-center">
-                    <span class="mr-2">🎮</span> Game Profiles
-                </h2>
+                <h2 class="text-lg font-bold mb-6">Your Game Identities</h2>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                    <div v-for="acc in gameAccounts" :key="acc.id" class="p-4 bg-gray-900 rounded-xl border border-gray-700 flex justify-between items-center">
-                        <div>
-                            <p class="text-[10px] text-blue-500 font-bold uppercase tracking-widest">{{ acc.game_name }}</p>
-                            <p class="font-bold">{{ acc.in_game_name }}</p>
-                            <p class="text-xs text-gray-500">Rank: {{ acc.rank }}</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+                    <div v-for="acc in gameAccounts" :key="acc.id" class="p-4 bg-gray-900 rounded-xl border border-gray-700 relative group">
+                        <div v-if="editingId !== acc.id">
+                            <p class="text-[10px] text-blue-500 font-black uppercase">{{ acc.game.name }}</p>
+                            <p class="text-lg font-bold">{{ acc.in_game_name }}</p>
+                            <p class="text-xs text-gray-500">Rank: {{ acc.rank.name }}</p>
+                            <div class="absolute top-2 right-2 flex space-x-2 opacity-0 group-hover:opacity-100 transition">
+                                <button @click="startEdit(acc)" class="text-xs text-gray-400 hover:text-white">Edit</button>
+                                <button @click="deleteAccount(acc.id)" class="text-xs text-red-500 hover:text-red-400">Delete</button>
+                            </div>
+                        </div>
+                        <div v-else class="space-y-2">
+                            <input v-model="editForm.in_game_name" class="w-full bg-gray-800 border-none rounded text-xs" />
+                            <select v-model="editForm.rank_id" class="w-full bg-gray-800 border-none rounded text-xs">
+                                <option v-for="rank in acc.game.ranks" :key="rank.id" :value="rank.id">{{ rank.name }}</option>
+                            </select>
+                            <div class="flex space-x-2">
+                                <button @click="submitUpdate" class="text-xs text-green-500 font-bold">SAVE</button>
+                                <button @click="editingId = null" class="text-xs text-gray-500">CANCEL</button>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <form @submit.prevent="addGame" class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-gray-900 p-4 rounded-xl">
-                    <input v-model="gameForm.game_name" placeholder="Game" class="bg-gray-800 border-none rounded-lg text-xs" />
+                <p class="text-xs text-gray-500 mb-4 font-bold uppercase tracking-widest">Add New Account</p>
+                <form @submit.prevent="gameForm.post(route('game-accounts.store'), { onSuccess: () => gameForm.reset() })"
+                      class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-gray-900 p-4 rounded-xl border border-gray-700">
+                    <select v-model="gameForm.game_id" class="bg-gray-800 border-none rounded-lg text-xs">
+                        <option value="" disabled>Game</option>
+                        <option v-for="game in availableGames" :key="game.id" :value="game.id">{{ game.name }}</option>
+                    </select>
+                    <select v-model="gameForm.rank_id" :disabled="!gameForm.game_id" class="bg-gray-800 border-none rounded-lg text-xs">
+                        <option value="" disabled>Rank</option>
+                        <option v-for="rank in selectedGameRanks" :key="rank.id" :value="rank.id">{{ rank.name }}</option>
+                    </select>
                     <input v-model="gameForm.in_game_name" placeholder="IGN" class="bg-gray-800 border-none rounded-lg text-xs" />
-                    <input v-model="gameForm.rank" placeholder="Rank" class="bg-gray-800 border-none rounded-lg text-xs" />
-                    <button class="bg-blue-600 hover:bg-blue-700 py-2 rounded-lg font-bold text-xs uppercase">Add</button>
+                    <button class="bg-blue-600 py-2 rounded-lg font-bold text-xs">ADD</button>
                 </form>
             </section>
 
-            <div class="space-y-6">
-                <div class="p-6 bg-gray-800 border border-gray-700 shadow sm:rounded-2xl"><UpdateProfileInformationForm :must-verify-email="mustVerifyEmail" :status="status" class="max-w-xl" /></div>
-                <div class="p-6 bg-gray-800 border border-gray-700 shadow sm:rounded-2xl"><UpdatePasswordForm class="max-w-xl" /></div>
-
-                <div class="p-6 bg-red-900/10 border border-red-900/30 shadow sm:rounded-2xl">
-                    <div class="flex justify-between items-center">
-                        <div>
-                            <h3 class="text-red-500 font-bold">End Session</h3>
-                            <p class="text-xs text-gray-500">Sign out of your Josip Gaming account.</p>
-                        </div>
-                        <Link :href="route('logout')" method="post" as="button" class="bg-red-600 px-6 py-2 rounded-xl font-bold text-white text-xs hover:bg-red-700 transition">LOGOUT</Link>
+            <div class="p-6 bg-gray-800 border border-gray-700 rounded-2xl"><UpdateProfileInformationForm :must-verify-email="mustVerifyEmail" :status="status" /></div>
+            <div class="p-6 bg-gray-800 border border-gray-700 rounded-2xl"><UpdatePasswordForm /></div>
+            <div class="p-6 bg-red-900/10 border border-red-900/30 shadow sm:rounded-2xl">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h3 class="text-red-500 font-bold">End Session</h3>
+                        <p class="text-xs text-gray-500">Sign out of your Josip Gaming account.</p>
                     </div>
-                    <div class="mt-8 pt-8 border-t border-red-900/20"><DeleteUserForm class="max-w-xl" /></div>
+                    <Link :href="route('logout')" method="post" as="button" class="bg-red-600 px-6 py-2 rounded-xl font-bold text-white text-xs hover:bg-red-700 transition">LOGOUT</Link>
                 </div>
+                <div class="mt-8 pt-8 border-t border-red-900/20"><DeleteUserForm class="max-w-xl" /></div>
             </div>
         </div>
     </AuthenticatedLayout>

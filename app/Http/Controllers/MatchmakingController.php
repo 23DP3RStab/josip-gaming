@@ -4,8 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\MatchQueue;
-use Illuminate\Support\Facades\Auth;
+use App\Models\GameAccount;
 use App\Models\Conversation;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
@@ -18,32 +19,38 @@ class MatchmakingController extends Controller
             'mood' => 'required|string',
             'mic_required' => 'required|boolean',
             'language' => 'required|string',
+            'lobby_size' => 'required|integer|in:2,3,5',
         ]);
+
+        $account = GameAccount::findOrFail($request->game_account_id);
 
         $currentQueueEntry = MatchQueue::updateOrCreate(
             ['user_id' => Auth::id()],
-            $validated
+            array_merge($validated, [
+                'game_id' => $account->game_id,
+                'rank_id' => $account->rank_id,
+            ])
         );
 
-        $gameAccount = Auth::user()->gameAccounts()->find($request->game_account_id);
-
-        $match = MatchQueue::where('user_id', '!=', Auth::id())
+        $potentialMatches = MatchQueue::where('game_id', $account->game_id)
+            ->where('rank_id', $account->rank_id)
             ->where('mood', $request->mood)
-            ->whereHas('user.gameAccounts', function($query) use ($gameAccount) {
-                $query->where('game_name', $gameAccount->game_name);
-            })
-            ->first();
+            ->where('language', $request->language)
+            ->where('lobby_size', $request->lobby_size)
+            ->where('mic_required', $request->mic_required)
+            ->limit($request->lobby_size)
+            ->get();
 
-        if ($match) {
-            return $this->createLobby($currentQueueEntry, $match, $gameAccount->game_name);
+        if ($potentialMatches->count() >= $request->lobby_size) {
+            return $this->createLobby($potentialMatches, $account->game->name);
         }
 
         return back();
     }
 
-    private function createLobby($user1Queue, $user2Queue, $gameName)
+    private function createLobby($players, $gameName)
     {
-        return DB::transaction(function () use ($user1Queue, $user2Queue, $gameName) {
+        return DB::transaction(function () use ($players, $gameName) {
             $conversation = Conversation::create([
                 'type' => 'lobby',
                 'game_name' => $gameName,
@@ -51,9 +58,10 @@ class MatchmakingController extends Controller
                 'expires_at' => Carbon::now()->addHours(12)
             ]);
 
-            $conversation->users()->attach([$user1Queue->user_id, $user2Queue->user_id]);
+            $userIds = $players->pluck('user_id')->toArray();
+            $conversation->users()->attach($userIds);
 
-            MatchQueue::whereIn('user_id', [$user1Queue->user_id, $user2Queue->user_id])->delete();
+            MatchQueue::whereIn('user_id', $userIds)->delete();
 
             return back();
         });
