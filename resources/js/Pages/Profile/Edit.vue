@@ -4,14 +4,20 @@ import { Head, useForm, Link, usePage, router } from '@inertiajs/vue3';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm.vue';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
 import DeleteUserForm from './Partials/DeleteUserForm.vue';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
+const { locale, t } = useI18n();
 const page = usePage();
 const gameAccounts = computed(() => page.props.auth.gameAccounts);
 const availableGames = computed(() => page.props.auth.games);
 
-const gameForm = useForm({ game_id: '', rank_id: '', in_game_name: '' });
+const changeLanguage = (lang) => {
+    locale.value = lang;
+    localStorage.setItem('locale', lang);
+};
 
+const gameForm = useForm({ game_id: '', rank_id: '', in_game_name: '' });
 const selectedGameRanks = computed(() => {
     const game = availableGames.value.find(g => g.id === gameForm.game_id);
     return game ? game.ranks : [];
@@ -42,18 +48,25 @@ defineProps({ mustVerifyEmail: Boolean, status: String });
 </script>
 
 <template>
-    <Head title="Settings" />
+    <Head :title="t('settings.title')" />
     <AuthenticatedLayout>
         <div class="p-8 max-w-4xl mx-auto space-y-12 pb-20">
 
             <div class="flex justify-between items-center">
-                <h1 class="text-3xl font-black text-white">Settings</h1>
-                <Link :href="route('dashboard')" class="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-xs font-bold transition">← BACK</Link>
+                <h1 class="text-3xl font-black text-white">{{ t('settings.title') }}</h1>
+                <Link :href="route('dashboard')" class="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-xs font-bold transition uppercase">← {{ t('settings.back') }}</Link>
             </div>
 
             <section class="bg-gray-800 p-6 rounded-2xl border border-gray-700 shadow-xl">
-                <h2 class="text-lg font-bold mb-6">Your Game Identities</h2>
+                <h2 class="text-lg font-bold mb-4">{{ t('settings.language') }}</h2>
+                <div class="flex space-x-4">
+                    <button @click="changeLanguage('en')" :class="['px-4 py-2 rounded-lg font-bold text-xs', locale === 'en' ? 'bg-blue-600 text-white' : 'bg-gray-900 text-gray-400']">ENGLISH</button>
+                    <button @click="changeLanguage('lv')" :class="['px-4 py-2 rounded-lg font-bold text-xs', locale === 'lv' ? 'bg-blue-600 text-white' : 'bg-gray-900 text-gray-400']">LATVIEŠU</button>
+                </div>
+            </section>
 
+            <section class="bg-gray-800 p-6 rounded-2xl border border-gray-700 shadow-xl">
+                <h2 class="text-lg font-bold mb-6">{{ t('settings.identities') }}</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
                     <div v-for="acc in gameAccounts" :key="acc.id" class="p-4 bg-gray-900 rounded-xl border border-gray-700 relative group">
                         <div v-if="editingId !== acc.id">
@@ -77,8 +90,7 @@ defineProps({ mustVerifyEmail: Boolean, status: String });
                         </div>
                     </div>
                 </div>
-
-                <p class="text-xs text-gray-500 mb-4 font-bold uppercase tracking-widest">Add New Account</p>
+                <p class="text-xs text-gray-500 mb-4 font-bold uppercase tracking-widest">{{ t('settings.add_account') }}</p>
                 <form @submit.prevent="gameForm.post(route('game-accounts.store'), { onSuccess: () => gameForm.reset() })"
                       class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-gray-900 p-4 rounded-xl border border-gray-700">
                     <select v-model="gameForm.game_id" class="bg-gray-800 border-none rounded-lg text-xs">
@@ -99,10 +111,10 @@ defineProps({ mustVerifyEmail: Boolean, status: String });
             <div class="p-6 bg-red-900/10 border border-red-900/30 shadow sm:rounded-2xl">
                 <div class="flex justify-between items-center">
                     <div>
-                        <h3 class="text-red-500 font-bold">End Session</h3>
+                        <h3 class="text-red-500 font-bold">{{ t('settings.logout') }}</h3>
                         <p class="text-xs text-gray-500">Sign out of your Josip Gaming account.</p>
                     </div>
-                    <Link :href="route('logout')" method="post" as="button" class="bg-red-600 px-6 py-2 rounded-xl font-bold text-white text-xs hover:bg-red-700 transition">LOGOUT</Link>
+                    <Link :href="route('logout')" method="post" as="button" class="bg-red-600 px-6 py-2 rounded-xl font-bold text-white text-xs hover:bg-red-700 transition uppercase">{{ t('settings.logout') }}</Link>
                 </div>
                 <div class="mt-8 pt-8 border-t border-red-900/20"><DeleteUserForm class="max-w-xl" /></div>
             </div>

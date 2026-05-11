@@ -1,0 +1,23 @@
+{
+    "sidebar": {
+        "admin": "Admin Dashboard",
+        "matchmaking": "Start Matchmaking",
+        "in_lobby": "Go to Lobby",
+        "searching": "Searching...",
+        "filters": "Matchmaking Filters",
+        "find_players": "Find Players",
+        "requests": "Friend Requests",
+        "active_match": "Active Match",
+        "recent": "Recent Conversations",
+        "friends": "Friends",
+        "online": "Online"
+    },
+    "settings": {
+        "title": "Settings",
+        "back": "Back",
+        "identities": "Your Game Identities",
+        "add_account": "Add New Account",
+        "logout": "Logout",
+        "language": "App Language"
+    }
+}

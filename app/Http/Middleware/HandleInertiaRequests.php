@@ -13,7 +13,6 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
-
         $currentChatId = $request->route('conversation')?->id;
 
         $activeLobby = $user ? $user->conversations()
@@ -24,7 +23,6 @@ class HandleInertiaRequests extends Middleware
         if ($activeLobby && $user) {
             $lastMsg = $activeLobby->messages->first();
             $pivot = $activeLobby->users->find($user->id)->pivot;
-
             $isCurrentPage = $currentChatId == $activeLobby->id;
 
             $activeLobby->has_unread = !$isCurrentPage &&
@@ -34,15 +32,18 @@ class HandleInertiaRequests extends Middleware
         }
 
         $conversations = $user ? $user->conversations()
-            ->with(['messages' => fn($q) => $q->latest()->limit(1)])
+            ->with(['messages' => fn($q) => $q->latest()->limit(1), 'users'])
             ->get()
             ->map(function($conv) use ($user, $currentChatId) {
                 $lastMsg = $conv->messages->first();
                 $pivot = $conv->users->find($user->id)->pivot;
-
                 $conv->latest_message_at = $lastMsg ? $lastMsg->created_at : $conv->created_at;
-
                 $isCurrentPage = $currentChatId == $conv->id;
+
+                if ($conv->type === 'private') {
+                    $otherUser = $conv->users->firstWhere('id', '!=', $user->id);
+                    $conv->game_name = $otherUser ? $otherUser->name : 'Private Chat';
+                }
 
                 $conv->has_unread = !$isCurrentPage &&
                     $lastMsg &&
@@ -58,10 +59,13 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'auth' => [
                 'user' => $user,
+                'role' => $user ? $user->role : null,
                 'games' => \App\Models\Game::with('ranks')->get(),
                 'gameAccounts' => $user ? $user->gameAccounts()->with(['game', 'rank'])->get() : [],
                 'activeLobby' => $activeLobby,
                 'conversations' => $conversations,
+                'friends' => $user ? $user->friends : [],
+                'pendingRequests' => $user ? $user->receivedFriendships()->where('status', 'pending')->with('user')->get() : [],
             ],
         ];
     }

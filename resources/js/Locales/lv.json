@@ -1,0 +1,23 @@
+{
+    "sidebar": {
+        "admin": "Administratora Panelis",
+        "matchmaking": "Sākt Meklēšanu",
+        "in_lobby": "Doties uz Lobiju",
+        "searching": "Meklē...",
+        "filters": "Meklēšanas Filtri",
+        "find_players": "Meklēt Spēlētājus",
+        "requests": "Draugu Pieprasījumi",
+        "active_match": "Aktīvā Spēle",
+        "recent": "Pēdējās Sarunas",
+        "friends": "Draugi",
+        "online": "Tiešsaistē"
+    },
+    "settings": {
+        "title": "Iestatījumi",
+        "back": "Atpakaļ",
+        "identities": "Tavi Spēļu Profili",
+        "add_account": "Pievienot Jaunu Kontu",
+        "logout": "Izrakstīties",
+        "language": "Lietotnes Valoda"
+    }
+}

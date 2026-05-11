@@ -6,9 +6,20 @@ import { createPinia } from 'pinia';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h } from 'vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
+import { createI18n } from 'vue-i18n';
+
+import en from './Locales/en.json';
+import lv from './Locales/lv.json';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 const pinia = createPinia();
+
+const i18n = createI18n({
+    legacy: false,
+    locale: localStorage.getItem('locale') || 'lv',
+    fallbackLocale: 'en',
+    messages: { en, lv }
+});
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
@@ -22,6 +33,7 @@ createInertiaApp({
             .use(plugin)
             .use(ZiggyVue)
             .use(pinia)
+            .use(i18n)
             .mount(el);
     },
     progress: {

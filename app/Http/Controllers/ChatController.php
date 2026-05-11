@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
@@ -27,6 +28,28 @@ class ChatController extends Controller
             'messages' => $conversation->messages()->with('user')->get(),
             'votes' => DB::table('votes')->where('conversation_id', $conversation->id)->get(),
         ]);
+    }
+
+    public function startPrivateChat(User $user)
+    {
+        $conversation = Auth::user()->conversations()
+            ->where('type', 'private')
+            ->whereHas('users', function ($query) use ($user) {
+                $query->where('users.id', $user->id);
+            })
+            ->first();
+
+        if (!$conversation) {
+            DB::transaction(function () use (&$conversation, $user) {
+                $conversation = Conversation::create([
+                    'type' => 'private',
+                    'status' => 'active'
+                ]);
+                $conversation->users()->attach([Auth::id(), $user->id]);
+            });
+        }
+
+        return redirect()->route('chat.show', $conversation->id);
     }
 
     public function storeMessage(Request $request, Conversation $conversation)
