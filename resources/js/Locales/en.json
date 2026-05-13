@@ -10,7 +10,16 @@
         "active_match": "Active Match",
         "recent": "Recent Conversations",
         "friends": "Friends",
-        "online": "Online"
+        "online": "Online",
+        "account": "Account",
+        "select_profile": "Select Profile",
+        "mood": "Mood",
+        "casual": "Casual",
+        "competitive": "Competitive",
+        "language": "Language",
+        "lobby_size": "Lobby Size",
+        "mic_required": "Mic Required",
+        "add_short": "Add"
     },
     "settings": {
         "title": "Settings",
@@ -18,6 +27,49 @@
         "identities": "Your Game Identities",
         "add_account": "Add New Account",
         "logout": "Logout",
-        "language": "App Language"
+        "language": "App Language",
+        "logout_desc": "Sign out of your Josip Gaming account."
+    },
+    "common": {
+        "rank_label": "Rank:",
+        "rank": "Rank",
+        "game": "Game",
+        "edit": "Edit",
+        "delete": "Delete",
+        "save_caps": "SAVE",
+        "cancel_caps": "CANCEL",
+        "send_caps": "SEND",
+        "add": "ADD",
+        "save": "Save",
+        "send": "Send",
+        "cancel": "Cancel",
+        "actions": "Actions",
+        "search": "Search users..."
+    },
+    "chat": {
+        "leave_caps": "LEAVE",
+        "voted_stay_caps": "VOTED STAY ✓",
+        "vote_stay_caps": "VOTE STAY",
+        "lobby": "Lobby",
+        "message_placeholder": "Message",
+        "report": "Report Player",
+        "voted_stay": "Voted Stay ✓",
+        "vote_stay": "Stay Together",
+        "leave": "Leave Lobby"
+    },
+    "admin": {
+        "title": "Admin Control Center",
+        "export": "Export CSV Report",
+        "tabs": {
+            "stats": "Statistics",
+            "users": "User Management",
+            "reports": "User Reports",
+            "games": "Game Catalog"
+        },
+        "users": {
+            "ban": "Ban User",
+            "unban": "Unban",
+            "role": "Toggle Role"
+        }
     }
 }

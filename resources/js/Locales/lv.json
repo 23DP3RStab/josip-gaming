@@ -10,7 +10,16 @@
         "active_match": "Aktīvā Spēle",
         "recent": "Pēdējās Sarunas",
         "friends": "Draugi",
-        "online": "Tiešsaistē"
+        "online": "Tiešsaistē",
+        "account": "Konts",
+        "select_profile": "Izvēlies profilu",
+        "mood": "Noskaņojums",
+        "casual": "Relaksēta",
+        "competitive": "Sacentīga",
+        "language": "Valoda",
+        "lobby_size": "Lobija izmērs",
+        "mic_required": "Mikrofons nepieciešams",
+        "add_short": "Pievienot"
     },
     "settings": {
         "title": "Iestatījumi",
@@ -18,6 +27,25 @@
         "identities": "Tavi Spēļu Profili",
         "add_account": "Pievienot Jaunu Kontu",
         "logout": "Izrakstīties",
-        "language": "Lietotnes Valoda"
+        "language": "Lietotnes Valoda",
+        "logout_desc": "Izrakstīties no sava Josip Gaming konta."
+    },
+    "common": {
+        "rank_label": "Rangs:",
+        "rank": "Rangs",
+        "game": "Spēle",
+        "edit": "Rediģēt",
+        "delete": "Dzēst",
+        "save": "SAGLABĀT",
+        "cancel": "ATCELT",
+        "add": "PIEVIENOT",
+        "send": "SŪTĪT"
+    },
+    "chat": {
+        "leave": "PAMEST",
+        "voted_stay": "NOBALSOTS PALIKT ✓",
+        "vote_stay": "BALSOT PAR PALIKŠANU",
+        "lobby": "Lobijs",
+        "message_placeholder": "Ziņa"
     }
 }

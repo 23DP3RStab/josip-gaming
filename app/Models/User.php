@@ -52,4 +52,8 @@ class User extends Authenticatable
         $friendsAsReceiver = $this->receivedFriendships()->where('status', 'accepted')->with('user')->get()->pluck('user');
         return $friendsAsSender->merge($friendsAsReceiver);
     }
+
+    public function isBanned(): bool {
+        return $this->banned_until && now()->lessThan($this->banned_until);
+    }
 }

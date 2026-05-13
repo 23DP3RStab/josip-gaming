@@ -141,37 +141,37 @@ const openChat = (conv) => {
                     <p class="text-[10px] text-gray-500 uppercase font-bold tracking-widest">{{ t('sidebar.filters') }}</p>
 
                     <div>
-                        <label class="text-[10px] text-gray-500 ml-1 uppercase">Account</label>
+                        <label class="text-[10px] text-gray-500 ml-1 uppercase">{{ t('sidebar.account') }}</label>
                         <select v-model="queueForm.game_account_id" class="w-full bg-gray-800 border-none rounded text-xs mt-1">
-                            <option value="" disabled>Select Profile</option>
+                            <option value="" disabled>{{ t('sidebar.select_profile') }}</option>
                             <option v-for="acc in gameAccounts" :key="acc.id" :value="acc.id">{{ acc.game.name }} ({{ acc.rank.name }})</option>
                         </select>
                     </div>
 
                     <div>
-                        <label class="text-[10px] text-gray-500 ml-1 uppercase">Mood</label>
+                        <label class="text-[10px] text-gray-500 ml-1 uppercase">{{ t('sidebar.mood') }}</label>
                         <select v-model="queueForm.mood" class="w-full bg-gray-800 border-none rounded text-xs mt-1">
-                            <option value="casual">Casual</option>
-                            <option value="competitive">Competitive</option>
+                            <option value="casual">{{ t('sidebar.casual') }}</option>
+                            <option value="competitive">{{ t('sidebar.competitive') }}</option>
                         </select>
                     </div>
 
                     <div>
-                        <label class="text-[10px] text-gray-500 ml-1 uppercase">Language</label>
+                        <label class="text-[10px] text-gray-500 ml-1 uppercase">{{ t('sidebar.language') }}</label>
                         <select v-model="queueForm.language" class="w-full bg-gray-800 border-none rounded text-xs mt-1">
                             <option v-for="lang in languages" :key="lang.code" :value="lang.code">{{ lang.name }}</option>
                         </select>
                     </div>
 
                     <div>
-                        <label class="text-[10px] text-gray-500 ml-1 uppercase">Lobby Size</label>
+                        <label class="text-[10px] text-gray-500 ml-1 uppercase">{{ t('sidebar.lobby_size') }}</label>
                         <select v-model="queueForm.lobby_size" class="w-full bg-gray-800 border-none rounded text-xs mt-1">
                             <option v-for="size in lobbySizes" :key="size.value" :value="size.value">{{ size.label }}</option>
                         </select>
                     </div>
 
                     <div class="flex items-center justify-between px-1">
-                        <span class="text-xs text-gray-400">Mic Required</span>
+                        <span class="text-xs text-gray-400">{{ t('sidebar.mic_required') }}</span>
                         <input type="checkbox" v-model="queueForm.mic_required" class="rounded bg-gray-800 border-gray-600 text-blue-600 focus:ring-0" />
                     </div>
                 </div>
@@ -202,7 +202,7 @@ const openChat = (conv) => {
                         <div v-if="searchResults.length > 0" class="absolute z-50 mt-1 w-full bg-gray-700 rounded-lg shadow-2xl border border-gray-600 overflow-hidden">
                             <div v-for="res in searchResults" :key="res.id" class="p-2 flex justify-between items-center hover:bg-gray-600 border-b border-gray-600 last:border-0">
                                 <span class="text-xs font-bold">{{ res.name }}</span>
-                                <button @click="sendFriendRequest(res.id)" class="text-[10px] bg-blue-600 px-2 py-1 rounded font-bold uppercase hover:bg-blue-500">Add</button>
+                                <button @click="sendFriendRequest(res.id)" class="text-[10px] bg-blue-600 px-2 py-1 rounded font-bold uppercase hover:bg-blue-500">{{ t('sidebar.add_short') }}</button>
                             </div>
                         </div>
                     </div>
@@ -227,7 +227,7 @@ const openChat = (conv) => {
                         class="p-3 rounded-xl bg-indigo-600/20 border border-indigo-500 shadow-[0_0_15px_rgba(99,102,241,0.2)] cursor-pointer hover:bg-indigo-600/30 transition flex justify-between items-center">
                         <div>
                             <p class="text-sm font-black">{{ activeLobby.game_name }}</p>
-                            <p class="text-[10px] text-indigo-300 font-bold uppercase">Lobby</p>
+                            <p class="text-[10px] text-indigo-300 font-bold uppercase">{{ t('chat.lobby') }}</p>
                         </div>
                         <span v-if="activeLobby.has_unread" class="w-2.5 h-2.5 bg-blue-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(59,130,246,1)]"></span>
                     </div>
@@ -255,7 +255,7 @@ const openChat = (conv) => {
                                 <div class="w-2 h-2 rounded-full bg-green-500"></div>
                                 <span class="text-xs font-medium text-gray-300">{{ friend.name }}</span>
                             </div>
-                            <button @click="startChatWithFriend(friend.id)" class="opacity-0 group-hover:opacity-100 text-[10px] text-blue-500 font-bold uppercase transition">Message</button>
+                            <button @click="startChatWithFriend(friend.id)" class="opacity-0 group-hover:opacity-100 text-[10px] text-blue-500 font-bold uppercase transition">{{ t('chat.message_placeholder') }}</button>
                         </div>
                     </div>
                 </section>

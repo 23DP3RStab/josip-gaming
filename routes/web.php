@@ -6,6 +6,7 @@ use App\Http\Controllers\MatchmakingController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\FriendshipController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\ReportController;
 use App\Http\Middleware\AdminMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -49,6 +50,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware(AdminMiddleware::class)->group(function () {
         Route::get('/admin', [AdminController::class, 'index'])->name('admin.dashboard');
         Route::patch('/admin/users/{user}/role', [AdminController::class, 'toggleUserRole'])->name('admin.user.role');
+        Route::post('/admin/users/{user}/ban', [AdminController::class, 'banUser'])->name('admin.user.ban');
+        Route::post('/admin/users/{user}/unban', [AdminController::class, 'unbanUser'])->name('admin.user.unban');
+        Route::get('/admin/export', [AdminController::class, 'exportStats'])->name('admin.export');
+        Route::post('/admin/games', [AdminController::class, 'storeGame'])->name('admin.games.store');
+        Route::delete('/admin/games/{game}', [AdminController::class, 'destroyGame'])->name('admin.games.destroy');
+        Route::post('/admin/games/{game}/ranks', [AdminController::class, 'storeRank'])->name('admin.ranks.store');
+        Route::delete('/admin/ranks/{rank}', [AdminController::class, 'destroyRank'])->name('admin.ranks.destroy');
+        Route::patch('/admin/reports/{report}/resolve', [AdminController::class, 'resolveReport'])->name('admin.reports.resolve');
     });
 
     Route::post('/game-accounts', [GameAccountController::class, 'store'])->name('game-accounts.store');
@@ -66,6 +75,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/friends/accept/{friendship}', [FriendshipController::class, 'acceptRequest'])->name('friends.accept');
     Route::post('/friends/decline/{friendship}', [FriendshipController::class, 'declineRequest'])->name('friends.decline');
     Route::post('/chat/private/{user}', [ChatController::class, 'startPrivateChat'])->name('chat.private');
+    Route::post('/reports', [ReportController::class, 'store'])->name('report.store');
 });
 
 Route::middleware('auth')->group(function () {

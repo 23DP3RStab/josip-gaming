@@ -72,10 +72,10 @@ defineProps({ mustVerifyEmail: Boolean, status: String });
                         <div v-if="editingId !== acc.id">
                             <p class="text-[10px] text-blue-500 font-black uppercase">{{ acc.game.name }}</p>
                             <p class="text-lg font-bold">{{ acc.in_game_name }}</p>
-                            <p class="text-xs text-gray-500">Rank: {{ acc.rank.name }}</p>
+                            <p class="text-xs text-gray-500">{{ t('common.rank_label') }} {{ acc.rank.name }}</p>
                             <div class="absolute top-2 right-2 flex space-x-2 opacity-0 group-hover:opacity-100 transition">
-                                <button @click="startEdit(acc)" class="text-xs text-gray-400 hover:text-white">Edit</button>
-                                <button @click="deleteAccount(acc.id)" class="text-xs text-red-500 hover:text-red-400">Delete</button>
+                                <button @click="startEdit(acc)" class="text-xs text-gray-400 hover:text-white">{{ t('common.edit') }}</button>
+                                <button @click="deleteAccount(acc.id)" class="text-xs text-red-500 hover:text-red-400">{{ t('common.delete') }}</button>
                             </div>
                         </div>
                         <div v-else class="space-y-2">
@@ -84,8 +84,8 @@ defineProps({ mustVerifyEmail: Boolean, status: String });
                                 <option v-for="rank in acc.game.ranks" :key="rank.id" :value="rank.id">{{ rank.name }}</option>
                             </select>
                             <div class="flex space-x-2">
-                                <button @click="submitUpdate" class="text-xs text-green-500 font-bold">SAVE</button>
-                                <button @click="editingId = null" class="text-xs text-gray-500">CANCEL</button>
+                                <button @click="submitUpdate" class="text-xs text-green-500 font-bold">{{ t('common.save_caps') }}</button>
+                                <button @click="editingId = null" class="text-xs text-gray-500">{{ t('common.cancel_caps') }}</button>
                             </div>
                         </div>
                     </div>
@@ -94,15 +94,15 @@ defineProps({ mustVerifyEmail: Boolean, status: String });
                 <form @submit.prevent="gameForm.post(route('game-accounts.store'), { onSuccess: () => gameForm.reset() })"
                       class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-gray-900 p-4 rounded-xl border border-gray-700">
                     <select v-model="gameForm.game_id" class="bg-gray-800 border-none rounded-lg text-xs">
-                        <option value="" disabled>Game</option>
+                        <option value="" disabled>{{ t('common.game') }}</option>
                         <option v-for="game in availableGames" :key="game.id" :value="game.id">{{ game.name }}</option>
                     </select>
                     <select v-model="gameForm.rank_id" :disabled="!gameForm.game_id" class="bg-gray-800 border-none rounded-lg text-xs">
-                        <option value="" disabled>Rank</option>
+                        <option value="" disabled>{{ t('common.rank') }}</option>
                         <option v-for="rank in selectedGameRanks" :key="rank.id" :value="rank.id">{{ rank.name }}</option>
                     </select>
                     <input v-model="gameForm.in_game_name" placeholder="IGN" class="bg-gray-800 border-none rounded-lg text-xs" />
-                    <button class="bg-blue-600 py-2 rounded-lg font-bold text-xs">ADD</button>
+                    <button class="bg-blue-600 py-2 rounded-lg font-bold text-xs">{{ t('common.add') }}</button>
                 </form>
             </section>
 
@@ -112,7 +112,7 @@ defineProps({ mustVerifyEmail: Boolean, status: String });
                 <div class="flex justify-between items-center">
                     <div>
                         <h3 class="text-red-500 font-bold">{{ t('settings.logout') }}</h3>
-                        <p class="text-xs text-gray-500">Sign out of your Josip Gaming account.</p>
+                        <p class="text-xs text-gray-500">{{ t('settings.logout_desc') }}</p>
                     </div>
                     <Link :href="route('logout')" method="post" as="button" class="bg-red-600 px-6 py-2 rounded-xl font-bold text-white text-xs hover:bg-red-700 transition uppercase">{{ t('settings.logout') }}</Link>
                 </div>
