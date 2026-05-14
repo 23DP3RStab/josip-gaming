@@ -15,6 +15,15 @@ export default {
             fontFamily: {
                 sans: ['Figtree', ...defaultTheme.fontFamily.sans],
             },
+            colors: {
+                app: {
+                    bg: 'var(--bg-primary)',
+                    surface: 'var(--bg-secondary)',
+                    sidebar: 'var(--bg-sidebar)',
+                    text: 'var(--text-main)',
+                    border: 'var(--border-main)',
+                }
+            }
         },
     },
 

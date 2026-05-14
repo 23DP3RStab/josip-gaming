@@ -28,7 +28,10 @@
         "add_account": "Pievienot Jaunu Kontu",
         "logout": "Izrakstīties",
         "language": "Lietotnes Valoda",
-        "logout_desc": "Izrakstīties no sava Josip Gaming konta."
+        "logout_desc": "Izrakstīties no sava Josip Gaming konta.",
+        "theme": "Lietotnes tēma",
+        "theme_light": "Gaišā",
+        "theme_dark": "Tumšā"
     },
     "common": {
         "rank_label": "Rangs:",
@@ -39,13 +42,58 @@
         "save": "SAGLABĀT",
         "cancel": "ATCELT",
         "add": "PIEVIENOT",
-        "send": "SŪTĪT"
+        "send": "SŪTĪT",
+        "actions": "Darbības",
+        "search": "Meklēt lietotājus..."
     },
     "chat": {
         "leave": "PAMEST",
         "voted_stay": "NOBALSOTS PALIKT ✓",
         "vote_stay": "BALSOT PAR PALIKŠANU",
         "lobby": "Lobijs",
-        "message_placeholder": "Ziņa"
+        "message_placeholder": "Ziņa",
+        "report": "Ziņot par spēlētāju"
+    },
+    "auth": {
+        "password_requirements": {
+            "length": "Vismaz 8 rakstzīmes",
+            "mixed": "Lielie un mazie burti",
+            "number": "Vismaz viens skaitlis",
+            "symbol": "Vismaz viena speciālā rakstzīme"
+        }
+    },
+    "admin": {
+        "filters": {
+            "status_all": "Visi statusi",
+            "status_pending": "Tikai gaidošie",
+            "status_resolved": "Tikai atrisinātie",
+            "search_games": "Meklēt spēles..."
+        },
+        "games": {
+            "title": "Pārvaldīt spēļu katalogu",
+            "add_game": "Pievienot spēli",
+            "game_name": "Spēles nosaukums",
+            "party_size": "Maks. spēlētāji",
+            "add_rank": "Pievienot ranku",
+            "rank_name": "Ranka nosaukums",
+            "no_ranks": "Ranki nav definēti."
+        },
+        "reports": {
+            "resolve": "Atrisināt",
+            "status": "Statuss"
+        },
+        "title": "Admin Panelis",
+        "export": "Eksportēt CSV atskaiti",
+        "tabs": {
+            "stats": "Statistika",
+            "users": "Lietotāju pārvaldība",
+            "reports": "Ziņojumi",
+            "games": "Spēļu katalogs"
+        },
+        "users": {
+            "ban": "Bloķēt",
+            "unban": "Atbloķēt",
+            "role": "Mainīt lomu"
+        }
     }
 }

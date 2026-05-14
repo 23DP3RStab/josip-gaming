@@ -28,7 +28,10 @@
         "add_account": "Add New Account",
         "logout": "Logout",
         "language": "App Language",
-        "logout_desc": "Sign out of your Josip Gaming account."
+        "logout_desc": "Sign out of your Josip Gaming account.",
+        "theme": "App Theme",
+        "theme_light": "Light",
+        "theme_dark": "Dark"
     },
     "common": {
         "rank_label": "Rank:",
@@ -36,26 +39,20 @@
         "game": "Game",
         "edit": "Edit",
         "delete": "Delete",
-        "save_caps": "SAVE",
-        "cancel_caps": "CANCEL",
-        "send_caps": "SEND",
+        "save": "SAVE",
+        "cancel": "CANCEL",
+        "send": "SEND",
         "add": "ADD",
-        "save": "Save",
-        "send": "Send",
-        "cancel": "Cancel",
         "actions": "Actions",
         "search": "Search users..."
     },
     "chat": {
-        "leave_caps": "LEAVE",
-        "voted_stay_caps": "VOTED STAY ✓",
-        "vote_stay_caps": "VOTE STAY",
+        "leave": "LEAVE",
+        "voted_stay": "VOTED STAY ✓",
+        "vote_stay": "VOTE STAY",
         "lobby": "Lobby",
         "message_placeholder": "Message",
-        "report": "Report Player",
-        "voted_stay": "Voted Stay ✓",
-        "vote_stay": "Stay Together",
-        "leave": "Leave Lobby"
+        "report": "Report Player"
     },
     "admin": {
         "title": "Admin Control Center",
@@ -70,6 +67,44 @@
             "ban": "Ban User",
             "unban": "Unban",
             "role": "Toggle Role"
+        },
+        "filters": {
+            "status_all": "All Statuses",
+            "status_pending": "Pending Only",
+            "status_resolved": "Resolved Only",
+            "search_games": "Search games..."
+        },
+        "games": {
+            "title": "Manage Game Catalog",
+            "add_game": "Add Game",
+            "game_name": "Game Name",
+            "party_size": "Max Party Size",
+            "add_rank": "Add Rank",
+            "rank_name": "Rank Name",
+            "no_ranks": "No ranks defined."
+        },
+        "reports": {
+            "resolve": "Resolve",
+            "status": "Status"
         }
+    },
+    "auth": {
+        "password_requirements": {
+            "length": "At least 8 characters",
+            "mixed": "Uppercase & lowercase letters",
+            "number": "At least one number",
+            "symbol": "At least one special character"
+        },
+        "login": "Login",
+        "register": "Register",
+        "email": "Email Address",
+        "password": "Password",
+        "confirm_password": "Confirm Password",
+        "name": "Username",
+        "already_registered": "Already have an account?",
+        "no_account": "Don't have an account?",
+        "welcome_title": "Find your next winning team.",
+        "welcome_subtitle": "The ultimate matchmaking platform for competitive gamers.",
+        "get_started": "Get Started Now"
     }
 }

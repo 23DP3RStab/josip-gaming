@@ -18,6 +18,12 @@ const activeLobby = computed(() => page.props.auth.activeLobby);
 const friends = computed(() => page.props.auth.friends);
 const pendingRequests = computed(() => page.props.auth.pendingRequests);
 
+onMounted(() => {
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    checkAndAddTab();
+});
+
 const searchQuery = ref('');
 const searchResults = ref([]);
 const isSearching = ref(false);
@@ -69,7 +75,6 @@ const checkAndAddTab = () => {
 let globalPolling = null;
 
 onMounted(() => {
-    checkAndAddTab();
     globalPolling = setInterval(() => {
         router.reload({ only: ['auth'], preserveScroll: true, preserveState: true });
     }, 4000);
@@ -114,35 +119,36 @@ const openChat = (conv) => {
 </script>
 
 <template>
-    <div class="flex h-screen bg-gray-900 text-gray-100 overflow-hidden font-sans">
+    <div class="flex h-screen bg-app-bg text-app-text overflow-hidden font-sans transition-colors duration-300">
 
-        <aside class="w-64 bg-gray-800 border-r border-gray-700 flex flex-col p-4 shadow-xl">
+        <!-- LEFT PANEL -->
+        <aside class="w-64 bg-app-sidebar border-r border-app-border flex flex-col p-4 shadow-xl">
             <Link :href="route('dashboard')" class="mb-8 flex items-center space-x-2 hover:opacity-80 transition">
-                <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center font-bold text-white">JG</div>
-                <span class="text-xl font-black tracking-tight uppercase">Josip Gaming</span>
+                <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center font-bold text-white shadow-lg">JG</div>
+                <span class="text-xl font-black tracking-tight uppercase text-app-text">Josip Gaming</span>
             </Link>
 
             <Link v-if="user.role === 'admin'" :href="route('admin.dashboard')"
-                class="w-full mb-2 p-2 block text-center rounded-lg border border-blue-500/30 bg-blue-500/10 text-blue-500 text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 hover:text-white transition">
+                class="w-full mb-4 p-2 block text-center rounded-lg border border-blue-500/30 bg-blue-500/10 text-blue-500 text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 hover:text-white transition">
                 {{ t('sidebar.admin') }}
             </Link>
 
             <div class="flex-1 space-y-6 overflow-y-auto no-scrollbar pr-1">
                 <button @click="toggleQueue"
                     :class="['w-full py-4 rounded-xl font-black text-xs transition-all shadow-lg uppercase',
-                    activeLobby ? 'bg-indigo-600 border-2 border-indigo-400' :
-                    (queueStore.isInQueue ? 'bg-red-500 animate-pulse' : 'bg-blue-600 hover:bg-blue-700')]">
+                    activeLobby ? 'bg-indigo-600 border-2 border-indigo-400 text-white' :
+                    (queueStore.isInQueue ? 'bg-red-500 animate-pulse text-white' : 'bg-blue-600 hover:bg-blue-700 text-white')]">
                     <span v-if="activeLobby">{{ t('sidebar.in_lobby') }}</span>
                     <span v-else-if="queueStore.isInQueue">{{ t('sidebar.searching') }} {{ queueStore.formatTime(queueStore.timeElapsed) }}</span>
                     <span v-else>{{ t('sidebar.matchmaking') }}</span>
                 </button>
 
-                <div v-if="!activeLobby" class="space-y-4 p-3 bg-gray-900/50 rounded-lg border border-gray-700">
+                <div v-if="!activeLobby" class="space-y-4 p-3 bg-app-bg/50 rounded-lg border border-app-border">
                     <p class="text-[10px] text-gray-500 uppercase font-bold tracking-widest">{{ t('sidebar.filters') }}</p>
 
                     <div>
                         <label class="text-[10px] text-gray-500 ml-1 uppercase">{{ t('sidebar.account') }}</label>
-                        <select v-model="queueForm.game_account_id" class="w-full bg-gray-800 border-none rounded text-xs mt-1">
+                        <select v-model="queueForm.game_account_id" class="w-full bg-app-sidebar border-none rounded text-xs mt-1 text-app-text">
                             <option value="" disabled>{{ t('sidebar.select_profile') }}</option>
                             <option v-for="acc in gameAccounts" :key="acc.id" :value="acc.id">{{ acc.game.name }} ({{ acc.rank.name }})</option>
                         </select>
@@ -150,7 +156,7 @@ const openChat = (conv) => {
 
                     <div>
                         <label class="text-[10px] text-gray-500 ml-1 uppercase">{{ t('sidebar.mood') }}</label>
-                        <select v-model="queueForm.mood" class="w-full bg-gray-800 border-none rounded text-xs mt-1">
+                        <select v-model="queueForm.mood" class="w-full bg-app-sidebar border-none rounded text-xs mt-1 text-app-text">
                             <option value="casual">{{ t('sidebar.casual') }}</option>
                             <option value="competitive">{{ t('sidebar.competitive') }}</option>
                         </select>
@@ -158,51 +164,50 @@ const openChat = (conv) => {
 
                     <div>
                         <label class="text-[10px] text-gray-500 ml-1 uppercase">{{ t('sidebar.language') }}</label>
-                        <select v-model="queueForm.language" class="w-full bg-gray-800 border-none rounded text-xs mt-1">
+                        <select v-model="queueForm.language" class="w-full bg-app-sidebar border-none rounded text-xs mt-1 text-app-text">
                             <option v-for="lang in languages" :key="lang.code" :value="lang.code">{{ lang.name }}</option>
                         </select>
                     </div>
 
                     <div>
                         <label class="text-[10px] text-gray-500 ml-1 uppercase">{{ t('sidebar.lobby_size') }}</label>
-                        <select v-model="queueForm.lobby_size" class="w-full bg-gray-800 border-none rounded text-xs mt-1">
+                        <select v-model="queueForm.lobby_size" class="w-full bg-app-sidebar border-none rounded text-xs mt-1 text-app-text">
                             <option v-for="size in lobbySizes" :key="size.value" :value="size.value">{{ size.label }}</option>
                         </select>
                     </div>
 
                     <div class="flex items-center justify-between px-1">
-                        <span class="text-xs text-gray-400">{{ t('sidebar.mic_required') }}</span>
-                        <input type="checkbox" v-model="queueForm.mic_required" class="rounded bg-gray-800 border-gray-600 text-blue-600 focus:ring-0" />
+                        <span class="text-xs text-gray-500">{{ t('sidebar.mic_required') }}</span>
+                        <input type="checkbox" v-model="queueForm.mic_required" class="rounded bg-app-sidebar border-app-border text-blue-600 focus:ring-0" />
                     </div>
                 </div>
             </div>
         </aside>
 
-        <main class="flex-1 flex flex-col bg-gray-900 relative">
-            <div class="h-10 bg-gray-800 flex items-center border-b border-gray-700 overflow-x-auto no-scrollbar">
+        <main class="flex-1 flex flex-col bg-app-bg relative">
+            <div class="h-10 bg-app-sidebar flex items-center border-b border-app-border overflow-x-auto no-scrollbar shadow-sm">
                 <div v-for="tab in tabStore.openTabs" :key="tab.id"
                     @click="router.visit(route('chat.show', tab.id))"
-                    :class="['group flex items-center px-4 h-full border-r border-gray-700 text-sm cursor-pointer whitespace-nowrap',
-                    route().current('chat.show', tab.id) ? 'bg-gray-900 text-blue-400 border-t-2 border-t-blue-500 font-bold' : 'text-gray-500 hover:bg-gray-700']">
+                    :class="['group flex items-center px-4 h-full border-r border-app-border text-xs cursor-pointer whitespace-nowrap transition',
+                    route().current('chat.show', tab.id) ? 'bg-app-bg text-blue-500 border-t-2 border-t-blue-500 font-bold' : 'text-gray-500 hover:bg-app-bg/50']">
                     <span>{{ tab.name }}</span>
-                    <button @click.stop="handleCloseTab(tab.id)" class="ml-3 hover:text-red-500">×</button>
+                    <button @click.stop="handleCloseTab(tab.id)" class="ml-3 opacity-0 group-hover:opacity-100 hover:text-red-500 transition">×</button>
                 </div>
             </div>
             <div class="flex-1 overflow-y-auto"><slot /></div>
         </main>
 
-        <aside class="w-72 bg-gray-800 border-l border-gray-700 flex flex-col shadow-xl">
+        <aside class="w-72 bg-app-sidebar border-l border-app-border flex flex-col shadow-xl">
             <div class="flex-1 p-4 space-y-6 overflow-y-auto no-scrollbar">
                 <section>
                     <p class="text-[10px] text-gray-500 uppercase font-black mb-2 tracking-widest">{{ t('sidebar.find_players') }}</p>
                     <div class="relative">
                         <input v-model="searchQuery" type="text" placeholder="Search..."
-                               class="w-full bg-gray-900 border-none rounded-lg text-xs placeholder-gray-600 focus:ring-blue-500" />
-
-                        <div v-if="searchResults.length > 0" class="absolute z-50 mt-1 w-full bg-gray-700 rounded-lg shadow-2xl border border-gray-600 overflow-hidden">
-                            <div v-for="res in searchResults" :key="res.id" class="p-2 flex justify-between items-center hover:bg-gray-600 border-b border-gray-600 last:border-0">
-                                <span class="text-xs font-bold">{{ res.name }}</span>
-                                <button @click="sendFriendRequest(res.id)" class="text-[10px] bg-blue-600 px-2 py-1 rounded font-bold uppercase hover:bg-blue-500">{{ t('sidebar.add_short') }}</button>
+                               class="w-full bg-app-bg border-none rounded-lg text-xs placeholder-gray-600 focus:ring-blue-500 text-app-text" />
+                        <div v-if="searchResults.length > 0" class="absolute z-50 mt-1 w-full bg-app-sidebar rounded-lg shadow-2xl border border-app-border overflow-hidden">
+                            <div v-for="res in searchResults" :key="res.id" class="p-2 flex justify-between items-center hover:bg-app-bg border-b border-app-border last:border-0">
+                                <span class="text-xs font-bold text-app-text">{{ res.name }}</span>
+                                <button @click="sendFriendRequest(res.id)" class="text-[10px] bg-blue-600 px-2 py-1 rounded font-bold uppercase text-white hover:bg-blue-500 transition">{{ t('sidebar.add_short') }}</button>
                             </div>
                         </div>
                     </div>
@@ -211,11 +216,11 @@ const openChat = (conv) => {
                 <section v-if="pendingRequests.length > 0">
                     <p class="text-[10px] text-yellow-500 uppercase font-black mb-2 tracking-widest">{{ t('sidebar.requests') }}</p>
                     <div class="space-y-2">
-                        <div v-for="req in pendingRequests" :key="req.id" class="p-2 bg-gray-900/50 rounded-lg border border-yellow-500/20 flex justify-between items-center">
-                            <span class="text-xs font-bold">{{ req.user.name }}</span>
+                        <div v-for="req in pendingRequests" :key="req.id" class="p-2 bg-app-bg rounded-lg border border-yellow-500/20 flex justify-between items-center">
+                            <span class="text-xs font-bold text-app-text">{{ req.user.name }}</span>
                             <div class="flex space-x-1">
-                                <button @click="acceptFriend(req.id)" class="bg-green-600 p-1 rounded hover:bg-green-500">✓</button>
-                                <button @click="declineFriend(req.id)" class="bg-red-600 p-1 rounded hover:bg-red-500">×</button>
+                                <button @click="acceptFriend(req.id)" class="bg-green-600 p-1 rounded text-white hover:bg-green-500 transition">✓</button>
+                                <button @click="declineFriend(req.id)" class="bg-red-600 p-1 rounded text-white hover:bg-red-500 transition">×</button>
                             </div>
                         </div>
                     </div>
@@ -224,10 +229,10 @@ const openChat = (conv) => {
                 <section v-if="activeLobby">
                     <p class="text-[10px] text-indigo-400 uppercase font-black mb-2 tracking-widest">{{ t('sidebar.active_match') }}</p>
                     <div @click="router.visit(route('chat.show', activeLobby.id))"
-                        class="p-3 rounded-xl bg-indigo-600/20 border border-indigo-500 shadow-[0_0_15px_rgba(99,102,241,0.2)] cursor-pointer hover:bg-indigo-600/30 transition flex justify-between items-center">
+                        class="p-3 rounded-xl bg-indigo-600/10 border border-indigo-500/50 cursor-pointer hover:bg-indigo-600/20 transition flex justify-between items-center group">
                         <div>
-                            <p class="text-sm font-black">{{ activeLobby.game_name }}</p>
-                            <p class="text-[10px] text-indigo-300 font-bold uppercase">{{ t('chat.lobby') }}</p>
+                            <p class="text-sm font-black text-app-text group-hover:text-indigo-400">{{ activeLobby.game_name }}</p>
+                            <p class="text-[10px] text-indigo-500 font-bold uppercase">{{ t('chat.lobby') }}</p>
                         </div>
                         <span v-if="activeLobby.has_unread" class="w-2.5 h-2.5 bg-blue-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(59,130,246,1)]"></span>
                     </div>
@@ -239,8 +244,8 @@ const openChat = (conv) => {
                         <template v-for="conv in conversations" :key="conv.id">
                             <div v-if="!activeLobby || conv.id !== activeLobby.id"
                                 @click="router.visit(route('chat.show', conv.id))"
-                                class="p-2 rounded-lg hover:bg-gray-700 cursor-pointer flex justify-between items-center">
-                                <span class="text-sm text-gray-300">{{ conv.game_name || 'Group Chat' }}</span>
+                                class="p-2 rounded-lg hover:bg-app-bg cursor-pointer flex justify-between items-center transition group">
+                                <span class="text-sm text-gray-500 group-hover:text-app-text">{{ conv.game_name || 'Group Chat' }}</span>
                                 <span v-if="conv.has_unread" class="w-2.5 h-2.5 bg-blue-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(59,130,246,1)]"></span>
                             </div>
                         </template>
@@ -253,23 +258,23 @@ const openChat = (conv) => {
                         <div v-for="friend in friends" :key="friend.id" class="flex items-center justify-between group">
                             <div class="flex items-center space-x-2">
                                 <div class="w-2 h-2 rounded-full bg-green-500"></div>
-                                <span class="text-xs font-medium text-gray-300">{{ friend.name }}</span>
+                                <span class="text-xs font-medium text-gray-500 group-hover:text-app-text">{{ friend.name }}</span>
                             </div>
-                            <button @click="startChatWithFriend(friend.id)" class="opacity-0 group-hover:opacity-100 text-[10px] text-blue-500 font-bold uppercase transition">{{ t('chat.message_placeholder') }}</button>
+                            <button @click="startChatWithFriend(friend.id)" class="opacity-0 group-hover:opacity-100 text-[10px] text-blue-500 font-bold uppercase transition hover:text-blue-400">{{ t('chat.message_placeholder') }}</button>
                         </div>
                     </div>
                 </section>
             </div>
 
-            <div class="p-4 bg-gray-900 border-t border-gray-700 flex items-center justify-between">
+            <div class="p-4 bg-app-bg border-t border-app-border flex items-center justify-between shadow-lg">
                 <div class="flex items-center space-x-3">
-                    <div class="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-[10px] font-bold">{{ user.name.substring(0,2).toUpperCase() }}</div>
+                    <div class="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-[10px] font-bold text-white shadow-md">{{ user.name.substring(0,2).toUpperCase() }}</div>
                     <div class="leading-tight">
-                        <p class="text-xs font-bold">{{ user.name }}</p>
+                        <p class="text-xs font-bold text-app-text">{{ user.name }}</p>
                         <p class="text-[9px] text-green-500 font-bold uppercase tracking-widest">{{ t('sidebar.online') }}</p>
                     </div>
                 </div>
-                <Link :href="route('profile.edit')" class="p-2 hover:bg-gray-800 rounded-lg text-gray-500 hover:text-white transition">⚙</Link>
+                <Link :href="route('profile.edit')" class="p-2 hover:bg-app-sidebar rounded-lg text-gray-500 hover:text-app-text transition">⚙</Link>
             </div>
         </aside>
     </div>

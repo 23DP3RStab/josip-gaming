@@ -1,3 +1,25 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+    --bg-primary: #030712;    /* gray-950 */
+    --bg-secondary: #111827;  /* gray-900 */
+    --bg-sidebar: #1f2937;    /* gray-800 */
+    --text-main: #f9fafb;     /* gray-50 */
+    --border-main: #374151;   /* gray-700 */
+}
+
+[data-theme='light'] {
+    --bg-primary: #f3f4f6;    /* gray-100 */
+    --bg-secondary: #ffffff;  /* white */
+    --bg-sidebar: #e5e7eb;    /* gray-200 */
+    --text-main: #111827;     /* gray-900 */
+    --border-main: #d1d5db;   /* gray-300 */
+}
+
+.custom-scrollbar::-webkit-scrollbar { width: 4px; }
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--border-main);
+    border-radius: 10px;
+}
