@@ -107,8 +107,8 @@ defineProps({ mustVerifyEmail: Boolean, status: String });
                                 <option v-for="rank in acc.game.ranks" :key="rank.id" :value="rank.id">{{ rank.name }}</option>
                             </select>
                             <div class="flex space-x-2">
-                                <button @click="submitUpdate" class="text-xs text-green-500 font-bold">{{ t('common.save_caps') }}</button>
-                                <button @click="editingId = null" class="text-xs text-gray-500">{{ t('common.cancel_caps') }}</button>
+                                <button @click="submitUpdate" class="text-xs text-green-500 font-bold">{{ t('common.save') }}</button>
+                                <button @click="editingId = null" class="text-xs text-gray-500">{{ t('common.cancel') }}</button>
                             </div>
                         </div>
                     </div>

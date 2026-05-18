@@ -5,7 +5,7 @@ import { createInertiaApp } from '@inertiajs/vue3';
 import { createPinia } from 'pinia';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h } from 'vue';
-import { ZiggyVue } from '../../vendor/tightenco/ziggy';
+import { ZiggyVue } from 'ziggy-js';
 import { createI18n } from 'vue-i18n';
 
 import en from './Locales/en.json';
@@ -20,6 +20,9 @@ const i18n = createI18n({
     fallbackLocale: 'en',
     messages: { en, lv }
 });
+
+const savedTheme = localStorage.getItem('theme') || 'dark';
+document.documentElement.setAttribute('data-theme', savedTheme);
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
