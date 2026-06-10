@@ -24,7 +24,7 @@ const submit = () => {
 
     <AuthenticatedLayout>
         <div class="p-8 max-w-4xl space-y-8">
-            <h1 class="text-3xl font-black text-white">Welcome Back.</h1>
+            <h1 class="text-3xl font-black text-white"></h1>
         </div>
     </AuthenticatedLayout>
 </template>
