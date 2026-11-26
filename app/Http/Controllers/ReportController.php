@@ -2,28 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreReportRequest;
 use App\Models\Report;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\RedirectResponse;
 
 class ReportController extends Controller
 {
-    public function store(Request $request)
+    public function store(StoreReportRequest $request): RedirectResponse
     {
-        $request->validate([
-            'reported_id' => 'required|exists:users,id',
-            'conversation_id' => 'nullable|exists:conversations,id',
-            'reason' => 'required|string|max:255',
-        ]);
+        $validated = $request->validated();
 
         Report::create([
-            'reporter_id' => Auth::id(),
-            'reported_id' => $request->reported_id,
-            'conversation_id' => $request->conversation_id,
-            'reason' => $request->reason,
-            'status' => 'pending'
+            'reporter_id' => $request->user()->id,
+            'reported_id' => $validated['reported_id'],
+            'conversation_id' => $validated['conversation_id'] ?? null,
+            'reason' => $validated['reason'],
+            'details' => $validated['details'] ?? null,
+            'status' => Report::STATUS_PENDING,
         ]);
 
-        return back()->with('message', 'Report submitted successfully.');
+        return back()->with('success', 'Report submitted successfully.');
     }
 }

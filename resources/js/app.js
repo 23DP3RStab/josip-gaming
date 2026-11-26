@@ -10,22 +10,22 @@ import { createI18n } from 'vue-i18n';
 
 import en from './Locales/en.json';
 import lv from './Locales/lv.json';
+import { initTheme } from './Composables/useTheme';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = import.meta.env.VITE_APP_NAME || 'Josip Gaming';
 const pinia = createPinia();
 
 const i18n = createI18n({
     legacy: false,
     locale: localStorage.getItem('locale') || 'lv',
     fallbackLocale: 'en',
-    messages: { en, lv }
+    messages: { en, lv },
 });
 
-const savedTheme = localStorage.getItem('theme') || 'dark';
-document.documentElement.setAttribute('data-theme', savedTheme);
+initTheme();
 
 createInertiaApp({
-    title: (title) => `${title} - ${appName}`,
+    title: (title) => (title ? `${title} - ${appName}` : appName),
     resolve: (name) =>
         resolvePageComponent(
             `./Pages/${name}.vue`,
@@ -40,6 +40,6 @@ createInertiaApp({
             .mount(el);
     },
     progress: {
-        color: '#4B5563',
+        color: '#2563EB',
     },
 });

@@ -1,281 +1,127 @@
 # Josip Gaming
 
-Josip Gaming is a Laravel + Inertia/Vue web application for helping gamers find teammates, create game profiles, join matchmaking queues, and chat with matched players or friends. The app includes player accounts, game/rank management, lobby creation, private conversations, user reports, and an admin dashboard.
+Josip Gaming is a Laravel 13 + Inertia/Vue 3 web application for helping gamers link game identities, join matchmaking queues, chat in lobbies or private threads, manage friends, and moderate users through an admin dashboard.
 
 ## Features
 
-* User authentication, registration, password reset, and profile management
-* Game identities for each user, including game, rank, and in-game name
-* Matchmaking queue filtered by game, rank, mood, language, microphone requirement, and lobby size
-* Automatic lobby creation when enough compatible players are found
-* Lobby chat, private chat, recent conversations, unread indicators, and tabbed chat navigation
-* Vote-to-stay flow for converting temporary lobbies into longer-lived group chats
-* Friends system with player search, friend requests, accepting/declining requests, and private messaging
-* User reporting flow for conversations and moderation review
-* Admin dashboard with user management, role toggling, bans, reports, game catalog management, rank management, statistics, and CSV export
-* English and Latvian UI translations using `vue-i18n`
-* Light and dark theme support using CSS variables and Tailwind CSS
+- User authentication, registration, password reset, and profile management
+- Game identities with game-matched rank selection and in-game names
+- Transactional matchmaking queue filtered by game, rank, mood, language, microphone requirement, and lobby size
+- Automatic lobby creation with 12-hour expiration and unanimous vote-to-stay upgrade to permanent group chats
+- Tabbed chat navigation, unread indicators, private messaging, and visibility-aware live updates
+- Friends system with debounced player search and friend request acceptance/decline
+- Player reporting modal (reason + optional details) and moderation review
+- Admin control center with statistics, user search/sorting/pagination, role toggling, timed bans (enforced on login and active sessions), report resolution, game/rank catalog CRUD, and CSV export
+- Full English and Latvian (`en`/`lv`) localization via `vue-i18n`
+- Light and dark theme support via CSS variables and Tailwind CSS v4
 
 ## Tech Stack
 
 ### Backend
 
-* PHP `^8.4`
-* Laravel `^11.0`
-* Inertia Laravel `^2.0`
-* Laravel Breeze authentication scaffolding
-* Laravel Sanctum
-* SQLite by default, configurable through `.env`
-* Database-backed sessions, cache, and queue configuration
-* Pest for testing
-* Laravel Pint for code formatting
+- PHP `^8.3` (supports PHP 8.3 – 8.5)
+- Laravel `^13.0`
+- Inertia Laravel `^2.0`
+- Tightenco Ziggy `^2.0`
+- SQLite by default (configurable in `.env`)
+- Pest `^4.0` for testing
+- Laravel Pint for PHP code formatting
 
 ### Frontend
 
-* Vue `^3.4`
-* Inertia Vue `^2.0`
-* Vite
-* Tailwind CSS
-* Pinia for frontend state management
-* Ziggy for Laravel route helpers in Vue
-* `vue-i18n` for localization
+- Vue `^3.5` + Inertia Vue `^2.0`
+- Vite `^8.0` + `laravel-vite-plugin` `^3.0`
+- Tailwind CSS `^4.0` (`@tailwindcss/vite`)
+- Pinia `^3.0` for queue and chat tab state
+- `vue-i18n` `^11.4` for EN/LV translations
+- ESLint `^10.0` + `eslint-plugin-vue` `^10.0`
 
 ## Requirements
 
-Make sure the following are installed before running the project:
+- PHP 8.3+ with `pdo_sqlite`, `sqlite3`, and `zip` extensions enabled
+- Composer
+- Node.js 20+ and npm
 
-* PHP 8.4 or newer
-* Composer
-* Node.js and npm
-* SQLite, or another database supported by Laravel
-
-## Getting Started
-
-Clone the repository and move into the project directory:
-
-```bash
-git clone <repository-url>
-cd josip-gaming
-```
-
-Install PHP and JavaScript dependencies:
+## Quick Start
 
 ```bash
 composer install
 npm install
-```
-
-Create your local environment file:
-
-```bash
-cp .env.example .env
-```
-
-Generate the Laravel application key:
-
-```bash
-php artisan key:generate
-```
-
-The example environment is configured for SQLite. Create the SQLite database file:
-
-```bash
-touch database/database.sqlite
-```
-
-Run the database migrations:
-
-```bash
-php artisan migrate
-```
-
-Seed the default game and rank catalog:
-
-```bash
-php artisan db:seed --class=GameSeeder
-```
-
-Optional: seed the default test user from `DatabaseSeeder`:
-
-```bash
-php artisan db:seed
-```
-
-## Running the App Locally
-
-Start the Laravel development server:
-
-```bash
-php artisan serve
-```
-
-In a second terminal, start the Vite development server:
-
-```bash
-npm run dev
-```
-
-Open the app in your browser at:
-
-```text
-http://127.0.0.1:8000
-```
-
-You can also run the included combined development script:
-
-```bash
-composer run dev
-```
-
-This starts the Laravel server, queue listener, Laravel Pail logs, and Vite dev server together.
-
-## Build for Production
-
-Build frontend assets with:
-
-```bash
-npm run build
-```
-
-For a production-like setup, also cache Laravel configuration and routes as needed:
-
-```bash
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-```
-
-## Testing
-
-Run the test suite with:
-
-```bash
-composer test
-```
-
-Or directly with Artisan:
-
-```bash
-php artisan test
-```
-
-## Code Formatting
-
-Laravel Pint is included for PHP formatting:
-
-```bash
-./vendor/bin/pint
-```
-
-## Admin Access
-
-Admin-only routes are protected by `AdminMiddleware`, which checks whether the logged-in user has the `admin` role.
-
-After creating an account, you can promote a user through Laravel Tinker:
-
-```bash
-php artisan tinker
-```
-
-```php
-App\Models\User::where('email', 'your-email@example.com')->update(['role' => 'admin']);
-```
-
-Then visit:
-
-```text
-/admin
-```
-
-## Game Data
-
-The project includes a `GameSeeder` with default games and ranks for:
-
-* Counter-Strike 2
-* Valorant
-* League of Legends
-* Dota 2
-* Rainbow Six Siege
-
-Run this seeder when setting up the app so users can create game accounts and join matchmaking queues.
-
-## Useful Commands
-
-```bash
-# Install dependencies
-composer install
-npm install
-
-# Prepare local app
 cp .env.example .env
 php artisan key:generate
 touch database/database.sqlite
-php artisan migrate
-php artisan db:seed --class=GameSeeder
+php artisan migrate --seed
+```
 
-# Run development servers
+Or run the bundled setup script:
+
+```bash
+composer run setup
+```
+
+### Seeded Local Accounts (`DatabaseSeeder`)
+
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| Admin | `admin@josipgaming.local` | `Admin123!` |
+| Player | `player@josipgaming.local` | `Player123!` |
+
+`DatabaseSeeder` also runs `GameSeeder`, populating Counter-Strike 2, Valorant, League of Legends, Dota 2, and Rainbow Six Siege with ranked tiers.
+
+## Development & Build Commands
+
+```bash
+# Start Laravel server, queue worker, Pail logs, and Vite together
+composer run dev
+
+# Or run separately
 php artisan serve
 npm run dev
 
-# Run combined dev process
-composer run dev
-
-# Build frontend assets
+# Build production assets
 npm run build
+```
 
-# Run tests
+## Testing & Code Quality
+
+```bash
+# Run Pest feature test suite
 composer test
+
+# Format PHP with Laravel Pint
+composer run format
+
+# Check PHP formatting without editing
+composer run lint
+
+# Lint Vue and JS files with ESLint
+npm run lint
 ```
 
 ## Project Structure
 
 ```text
-app/Http/Controllers      Backend request handling and application logic
-app/Models                Eloquent models for users, games, queues, chats, reports, etc.
-database/migrations       Database schema definitions
-database/seeders          Seed data, including default games and ranks
-resources/js/Pages        Inertia/Vue page components
-resources/js/Layouts      Main authenticated and guest layouts
-resources/js/Components   Reusable Vue UI components
-resources/js/Stores       Pinia stores for queue and chat tab state
-resources/js/Locales      English and Latvian translation files
-routes/web.php            Main web routes
-routes/auth.php           Authentication routes
-```
-
-## Environment Notes
-
-The default `.env.example` uses local-friendly settings:
-
-* `DB_CONNECTION=sqlite`
-* `SESSION_DRIVER=database`
-* `QUEUE_CONNECTION=database`
-* `MAIL_MAILER=log`
-
-For another database such as MySQL or PostgreSQL, update the database variables in `.env` before running migrations.
-
-## Troubleshooting
-
-If the game dropdown is empty, run:
-
-```bash
-php artisan db:seed --class=GameSeeder
-```
-
-If SQLite errors appear, confirm that the database file exists:
-
-```bash
-ls database/database.sqlite
-```
-
-If frontend changes are not loading, make sure Vite is running:
-
-```bash
-npm run dev
-```
-
-If queues are not being processed during local development, run:
-
-```bash
-php artisan queue:listen
+app/
+  Http/Controllers/        Domain controllers + Admin/* sub-controllers
+  Http/Middleware/         AdminMiddleware, EnsureUserNotBanned, HandleInertiaRequests
+  Http/Requests/           Dedicated Form Requests for validation & authorization
+  Models/                  Eloquent models (User, Game, Rank, GameAccount, MatchQueue, Conversation, Message, Vote, Friendship, Report)
+  Policies/                ConversationPolicy, GameAccountPolicy, FriendshipPolicy
+  Services/                MatchmakingService, ConversationService, AdminStatsService
+database/
+  factories/               Model factories for testing
+  migrations/              Database schema & index migrations
+  seeders/                 DatabaseSeeder & idempotent GameSeeder
+resources/js/
+  Components/              Modular UI components (Admin/, Chat/, Modals/, Profile/, Sidebar/)
+  Composables/             useTheme, useDebounce, usePolling
+  Layouts/                 AuthenticatedLayout, GuestLayout
+  Locales/                 en.json, lv.json
+  Pages/                   Inertia page entrypoints
+  Stores/                  Pinia stores (queueStore, tabStore)
+routes/
+  web.php                  Application web routes
+  auth.php                 Authentication & password reset routes
+  console.php              Scheduled lobby expiry command
+tests/Feature/             Pest feature test suite
 ```

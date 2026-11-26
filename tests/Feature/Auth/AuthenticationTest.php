@@ -31,6 +31,27 @@ test('users can not authenticate with invalid password', function () {
     $this->assertGuest();
 });
 
+test('banned users cannot log in', function () {
+    $user = User::factory()->banned(7, 'Griefing')->create();
+
+    $response = $this->post('/login', [
+        'email' => $user->email,
+        'password' => 'password',
+    ]);
+
+    $this->assertGuest();
+    $response->assertSessionHasErrors('email');
+});
+
+test('banned users with an active session are logged out by middleware', function () {
+    $user = User::factory()->banned(3, 'Abuse')->create();
+
+    $response = $this->actingAs($user)->get(route('dashboard'));
+
+    $response->assertRedirect(route('login'));
+    $this->assertGuest();
+});
+
 test('users can logout', function () {
     $user = User::factory()->create();
 

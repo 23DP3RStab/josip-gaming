@@ -1,20 +1,15 @@
 <script setup>
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { useI18n } from 'vue-i18n';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
-import InputError from '@/Components/InputError.vue';
-import InputLabel from '@/Components/InputLabel.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
-import TextInput from '@/Components/TextInput.vue';
-import { Head, useForm } from '@inertiajs/vue3';
+
+const { t } = useI18n();
 
 defineProps({
-    status: {
-        type: String,
-    },
+    status: { type: String, default: '' },
 });
 
-const form = useForm({
-    email: '',
-});
+const form = useForm({ email: '' });
 
 const submit = () => {
     form.post(route('password.email'));
@@ -22,47 +17,54 @@ const submit = () => {
 </script>
 
 <template>
-    <GuestLayout>
-        <Head title="Forgot Password" />
+    <Head :title="t('auth.forgot_password_title')" />
 
-        <div class="mb-4 text-sm text-gray-600 dark:text-gray-400">
-            Forgot your password? No problem. Just let us know your email
-            address and we will email you a password reset link that will allow
-            you to choose a new one.
-        </div>
+    <GuestLayout :title="t('auth.forgot_password_title')">
+        <p class="mb-6 text-xs text-app-muted text-center leading-relaxed">
+            {{ t('auth.forgot_password_desc') }}
+        </p>
 
         <div
             v-if="status"
-            class="mb-4 text-sm font-medium text-green-600 dark:text-green-400"
+            class="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-bold text-emerald-500"
         >
             {{ status }}
         </div>
 
-        <form @submit.prevent="submit">
+        <form class="space-y-5" @submit.prevent="submit">
             <div>
-                <InputLabel for="email" value="Email" />
-
-                <TextInput
-                    id="email"
-                    type="email"
-                    class="mt-1 block w-full"
+                <label class="text-[10px] text-app-muted uppercase font-black ml-1">
+                    {{ t('auth.email') }}
+                </label>
+                <input
                     v-model="form.email"
+                    type="email"
+                    class="w-full bg-app-bg border border-app-border rounded-xl mt-1 text-app-text text-sm"
                     required
                     autofocus
                     autocomplete="username"
                 />
-
-                <InputError class="mt-2" :message="form.errors.email" />
+                <p v-if="form.errors.email" class="text-red-500 text-[11px] font-bold mt-1">
+                    {{ form.errors.email }}
+                </p>
             </div>
 
-            <div class="mt-4 flex items-center justify-end">
-                <PrimaryButton
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
-                >
-                    Email Password Reset Link
-                </PrimaryButton>
-            </div>
+            <button
+                type="submit"
+                :disabled="form.processing"
+                class="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black uppercase text-xs tracking-widest transition shadow-lg disabled:opacity-50"
+            >
+                {{ t('auth.send_reset_link') }}
+            </button>
         </form>
+
+        <div class="mt-8 pt-6 border-t border-app-border text-center">
+            <Link
+                :href="route('login')"
+                class="text-blue-500 font-black uppercase text-xs hover:underline"
+            >
+                ← {{ t('auth.back_to_login') }}
+            </Link>
+        </div>
     </GuestLayout>
 </template>

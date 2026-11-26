@@ -2,70 +2,84 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Conversation;
+use App\Models\Friendship;
+use App\Models\Game;
+use App\Services\ConversationService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
-use Carbon\Carbon;
 
 class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'app';
 
+    public function __construct(
+        private readonly ConversationService $conversationService
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
     public function share(Request $request): array
     {
         $user = $request->user();
-        $currentChatId = $request->route('conversation')?->id;
 
-        $activeLobby = $user ? $user->conversations()
-            ->where('type', 'lobby')
-            ->with(['messages' => fn($q) => $q->latest()->limit(1)])
-            ->first() : null;
-
-        if ($activeLobby && $user) {
-            $lastMsg = $activeLobby->messages->first();
-            $pivot = $activeLobby->users->find($user->id)->pivot;
-            $isCurrentPage = $currentChatId == $activeLobby->id;
-
-            $activeLobby->has_unread = !$isCurrentPage &&
-                $lastMsg &&
-                $lastMsg->user_id !== $user->id &&
-                (!$pivot->last_read_at || Carbon::parse($lastMsg->created_at)->gt(Carbon::parse($pivot->last_read_at)));
+        if (! $user) {
+            return [
+                ...parent::share($request),
+                'auth' => [
+                    'user' => null,
+                ],
+                'flash' => [
+                    'success' => fn () => $request->session()->get('success'),
+                    'error' => fn () => $request->session()->get('error'),
+                    'status' => fn () => $request->session()->get('status'),
+                ],
+            ];
         }
 
-        $conversations = $user ? $user->conversations()
-            ->with(['messages' => fn($q) => $q->latest()->limit(1), 'users'])
-            ->get()
-            ->map(function($conv) use ($user, $currentChatId) {
-                $lastMsg = $conv->messages->first();
-                $pivot = $conv->users->find($user->id)->pivot;
-                $conv->latest_message_at = $lastMsg ? $lastMsg->created_at : $conv->created_at;
-                $isCurrentPage = $currentChatId == $conv->id;
+        $routeConversation = $request->route('conversation');
+        $currentChatId = $routeConversation instanceof Conversation
+            ? $routeConversation->id
+            : (is_numeric($routeConversation) ? (int) $routeConversation : null);
 
-                if ($conv->type === 'private') {
-                    $otherUser = $conv->users->firstWhere('id', '!=', $user->id);
-                    $conv->game_name = $otherUser ? $otherUser->name : 'Private Chat';
-                }
-
-                $conv->has_unread = !$isCurrentPage &&
-                    $lastMsg &&
-                    $lastMsg->user_id !== $user->id &&
-                    (!$pivot->last_read_at || Carbon::parse($lastMsg->created_at)->gt(Carbon::parse($pivot->last_read_at)));
-
-                return $conv;
-            })
-            ->sortByDesc('latest_message_at')
-            ->values() : [];
+        $sidebar = $this->conversationService->getSidebarConversations($user, $currentChatId);
+        $activeQueue = $user->matchQueue()->with(['game:id,name', 'rank:id,name'])->first();
 
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $user,
-                'role' => $user ? $user->role : null,
-                'games' => \App\Models\Game::with('ranks')->get(),
-                'gameAccounts' => $user ? $user->gameAccounts()->with(['game', 'rank'])->get() : [],
-                'activeLobby' => $activeLobby,
-                'conversations' => $conversations,
-                'friends' => $user ? $user->friends : [],
-                'pendingRequests' => $user ? $user->receivedFriendships()->where('status', 'pending')->with('user')->get() : [],
+                'user' => $user->only(['id', 'name', 'email', 'role']),
+                'role' => $user->role,
+                'games' => fn () => Game::with('ranks')->orderBy('name')->get(),
+                'gameAccounts' => $user->gameAccounts()->with(['game.ranks', 'rank'])->get(),
+                'activeLobby' => $sidebar['activeLobby'],
+                'conversations' => $sidebar['conversations'],
+                'activeQueue' => $activeQueue ? [
+                    'id' => $activeQueue->id,
+                    'game_account_id' => $activeQueue->game_account_id,
+                    'game_name' => $activeQueue->game?->name,
+                    'rank_name' => $activeQueue->rank?->name,
+                    'mood' => $activeQueue->mood,
+                    'language' => $activeQueue->language,
+                    'lobby_size' => $activeQueue->lobby_size,
+                    'mic_required' => $activeQueue->mic_required,
+                    'created_at' => $activeQueue->created_at?->toIso8601String(),
+                ] : null,
+                'friends' => $user->getFriendsList(),
+                'pendingRequests' => $user->receivedFriendships()
+                    ->where('status', Friendship::STATUS_PENDING)
+                    ->with('user:id,name')
+                    ->get()
+                    ->map(fn (Friendship $req) => [
+                        'id' => $req->id,
+                        'user' => $req->user?->only(['id', 'name']),
+                    ]),
+            ],
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                'error' => fn () => $request->session()->get('error'),
+                'status' => fn () => $request->session()->get('status'),
             ],
         ];
     }

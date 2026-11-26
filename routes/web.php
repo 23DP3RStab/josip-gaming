@@ -1,87 +1,74 @@
 <?php
 
-use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\GameController as AdminGameController;
+use App\Http\Controllers\Admin\RankController as AdminRankController;
+use App\Http\Controllers\Admin\ReportController as AdminReportController;
+use App\Http\Controllers\Admin\StatsExportController as AdminStatsExportController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\ChatController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FriendshipController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\MatchmakingController;
-use App\Http\Controllers\ChatController;
-use App\Http\Controllers\FriendshipController;
-use App\Http\Controllers\AdminController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
-use App\Http\Middleware\AdminMiddleware;
-use Illuminate\Foundation\Application;
+use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Auth;
-use Inertia\Inertia;
 
-Route::get('/', function () {
-    return Inertia::render('Welcome', [
-        'canLogin' => Route::has('login'),
-        'canRegister' => Route::has('register'),
-        'laravelVersion' => Application::VERSION,
-        'phpVersion' => PHP_VERSION,
-    ]);
-});
+Route::get('/', WelcomeController::class)->name('welcome');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'not-banned'])->group(function () {
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
-    Route::get('/dashboard', function () {
-        return Inertia::render('Dashboard', [
-            'gameAccounts' => Auth::user()->gameAccounts()->get()
-        ]);
-    })->name('dashboard');
-
-    Route::get('/queue/status', function () {
-        if (!Auth::check()) {
-            return response()->json(['matched' => false]);
-        }
-
-        $lobby = Auth::user()->conversations()
-            ->where('conversations.type', 'lobby')
-            ->where('conversations.status', 'active')
-            ->first();
-
-        return response()->json([
-            'matched' => !!$lobby,
-            'lobby_id' => $lobby?->id,
-            'game_name' => $lobby?->game_name
-        ]);
-    })->middleware(['auth'])->name('queue.status');
-
-    Route::middleware(AdminMiddleware::class)->group(function () {
-        Route::get('/admin', [AdminController::class, 'index'])->name('admin.dashboard');
-        Route::patch('/admin/users/{user}/role', [AdminController::class, 'toggleUserRole'])->name('admin.user.role');
-        Route::post('/admin/users/{user}/ban', [AdminController::class, 'banUser'])->name('admin.user.ban');
-        Route::post('/admin/users/{user}/unban', [AdminController::class, 'unbanUser'])->name('admin.user.unban');
-        Route::get('/admin/export', [AdminController::class, 'exportStats'])->name('admin.export');
-        Route::post('/admin/games', [AdminController::class, 'storeGame'])->name('admin.games.store');
-        Route::delete('/admin/games/{game}', [AdminController::class, 'destroyGame'])->name('admin.games.destroy');
-        Route::post('/admin/games/{game}/ranks', [AdminController::class, 'storeRank'])->name('admin.ranks.store');
-        Route::delete('/admin/ranks/{rank}', [AdminController::class, 'destroyRank'])->name('admin.ranks.destroy');
-        Route::patch('/admin/reports/{report}/resolve', [AdminController::class, 'resolveReport'])->name('admin.reports.resolve');
-    });
-
-    Route::post('/game-accounts', [GameAccountController::class, 'store'])->name('game-accounts.store');
-    Route::post('/queue/join', [MatchmakingController::class, 'join'])->name('queue.join');
-    Route::post('/queue/leave', [MatchmakingController::class, 'leave'])->name('queue.leave');
-    Route::get('/chat/{conversation}', [ChatController::class, 'show'])->name('chat.show');
-    Route::post('/chat/{conversation}/messages', [ChatController::class, 'storeMessage'])->name('chat.messages.store');
-    Route::post('/chat/{conversation}/leave', [ChatController::class, 'leave'])->name('chat.leave');
-    Route::post('/chat/{conversation}/vote-stay', [ChatController::class, 'voteToStay'])->name('chat.vote-stay');
-    Route::patch('/chat/{conversation}', [ChatController::class, 'update'])->name('chat.update');
-    Route::post('/chat/{conversation}/read', [ChatController::class, 'markAsRead'])->name('chat.read');
-    Route::resource('game-accounts', GameAccountController::class)->only(['store', 'update', 'destroy']);
-    Route::get('/friends/search', [FriendshipController::class, 'search'])->name('friends.search');
-    Route::post('/friends/request/{user}', [FriendshipController::class, 'sendRequest'])->name('friends.request');
-    Route::post('/friends/accept/{friendship}', [FriendshipController::class, 'acceptRequest'])->name('friends.accept');
-    Route::post('/friends/decline/{friendship}', [FriendshipController::class, 'declineRequest'])->name('friends.decline');
-    Route::post('/chat/private/{user}', [ChatController::class, 'startPrivateChat'])->name('chat.private');
-    Route::post('/reports', [ReportController::class, 'store'])->name('report.store');
-});
-
-Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    Route::resource('game-accounts', GameAccountController::class)
+        ->only(['store', 'update', 'destroy']);
+
+    Route::prefix('queue')->name('queue.')->group(function () {
+        Route::get('/status', [MatchmakingController::class, 'status'])->name('status');
+        Route::post('/join', [MatchmakingController::class, 'join'])->name('join');
+        Route::post('/leave', [MatchmakingController::class, 'leave'])->name('leave');
+    });
+
+    Route::prefix('chat')->name('chat.')->group(function () {
+        Route::post('/private/{user}', [ChatController::class, 'startPrivateChat'])->name('private');
+        Route::get('/{conversation}', [ChatController::class, 'show'])->name('show');
+        Route::patch('/{conversation}', [ChatController::class, 'update'])->name('update');
+        Route::post('/{conversation}/messages', [ChatController::class, 'storeMessage'])->name('messages.store');
+        Route::post('/{conversation}/leave', [ChatController::class, 'leave'])->name('leave');
+        Route::post('/{conversation}/vote-stay', [ChatController::class, 'voteToStay'])->name('vote-stay');
+        Route::post('/{conversation}/read', [ChatController::class, 'markAsRead'])->name('read');
+    });
+
+    Route::prefix('friends')->name('friends.')->group(function () {
+        Route::get('/search', [FriendshipController::class, 'search'])->name('search');
+        Route::post('/request/{user}', [FriendshipController::class, 'sendRequest'])->name('request');
+        Route::post('/accept/{friendship}', [FriendshipController::class, 'acceptRequest'])->name('accept');
+        Route::post('/decline/{friendship}', [FriendshipController::class, 'declineRequest'])->name('decline');
+    });
+
+    Route::post('/reports', [ReportController::class, 'store'])->name('report.store');
+
+    Route::prefix('admin')->name('admin.')->middleware('admin')->group(function () {
+        Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/export', AdminStatsExportController::class)->name('export');
+
+        Route::patch('/users/{user}/role', [AdminUserController::class, 'toggleRole'])->name('user.role');
+        Route::post('/users/{user}/ban', [AdminUserController::class, 'ban'])->name('user.ban');
+        Route::post('/users/{user}/unban', [AdminUserController::class, 'unban'])->name('user.unban');
+
+        Route::post('/games', [AdminGameController::class, 'store'])->name('games.store');
+        Route::delete('/games/{game}', [AdminGameController::class, 'destroy'])->name('games.destroy');
+
+        Route::post('/games/{game}/ranks', [AdminRankController::class, 'store'])->name('ranks.store');
+        Route::delete('/ranks/{rank}', [AdminRankController::class, 'destroy'])->name('ranks.destroy');
+
+        Route::patch('/reports/{report}/resolve', [AdminReportController::class, 'resolve'])->name('reports.resolve');
+    });
 });
 
 require __DIR__.'/auth.php';

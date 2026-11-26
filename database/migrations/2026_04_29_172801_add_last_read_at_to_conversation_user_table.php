@@ -6,22 +6,17 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
-    public function up(): void {
+    public function up(): void
+    {
         Schema::table('conversation_user', function (Blueprint $table) {
             $table->timestamp('last_read_at')->nullable();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::table('conversation_user', function (Blueprint $table) {
-            //
+            $table->dropColumn('last_read_at');
         });
     }
 };

@@ -7,6 +7,9 @@ import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { useForm } from '@inertiajs/vue3';
 import { nextTick, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+
+const { t } = useI18n();
 
 const confirmingUserDeletion = ref(false);
 const passwordInput = ref(null);
@@ -14,14 +17,14 @@ const form = useForm({ password: '' });
 
 const confirmUserDeletion = () => {
     confirmingUserDeletion.value = true;
-    nextTick(() => passwordInput.value.focus());
+    nextTick(() => passwordInput.value?.focus());
 };
 
 const deleteUser = () => {
     form.delete(route('profile.destroy'), {
         preserveScroll: true,
         onSuccess: () => closeModal(),
-        onError: () => passwordInput.value.focus(),
+        onError: () => passwordInput.value?.focus(),
         onFinish: () => form.reset(),
     });
 };
@@ -36,26 +39,52 @@ const closeModal = () => {
 <template>
     <section class="space-y-6">
         <header>
-            <h2 class="text-lg font-medium text-app-text">Delete Account</h2>
-            <p class="mt-1 text-sm text-gray-500">Once your account is deleted, all of its resources and data will be permanently deleted.</p>
+            <h2 class="text-lg font-medium text-app-text">
+                {{ t('settings.delete_account_section_title') }}
+            </h2>
+            <p class="mt-1 text-sm text-app-muted">
+                {{ t('settings.delete_account_section_desc') }}
+            </p>
         </header>
 
-        <DangerButton @click="confirmUserDeletion">Delete Account</DangerButton>
+        <DangerButton @click="confirmUserDeletion">
+            {{ t('settings.delete_account_section_title') }}
+        </DangerButton>
 
         <Modal :show="confirmingUserDeletion" @close="closeModal">
-            <div class="p-6 bg-app-sidebar transition-colors">
-                <h2 class="text-lg font-medium text-app-text">Are you sure you want to delete your account?</h2>
-                <p class="mt-1 text-sm text-gray-500">Please enter your password to confirm.</p>
+            <div class="p-6 bg-app-surface transition-colors">
+                <h2 class="text-lg font-medium text-app-text">
+                    {{ t('settings.delete_account_modal_title') }}
+                </h2>
+                <p class="mt-1 text-sm text-app-muted">
+                    {{ t('settings.delete_account_modal_desc') }}
+                </p>
 
                 <div class="mt-6">
-                    <InputLabel for="password" value="Password" class="sr-only" />
-                    <TextInput id="password" ref="passwordInput" v-model="form.password" type="password" class="mt-1 block w-3/4 bg-app-bg border-app-border text-app-text" placeholder="Password" @keyup.enter="deleteUser" />
+                    <InputLabel for="delete_password" :value="t('auth.password')" class="sr-only" />
+                    <TextInput
+                        id="delete_password"
+                        ref="passwordInput"
+                        v-model="form.password"
+                        type="password"
+                        class="mt-1 block w-3/4 bg-app-bg border-app-border text-app-text"
+                        :placeholder="t('auth.password')"
+                        @keyup.enter="deleteUser"
+                    />
                     <InputError :message="form.errors.password" class="mt-2" />
                 </div>
 
-                <div class="mt-6 flex justify-end">
-                    <SecondaryButton @click="closeModal" class="bg-app-bg text-app-text border-app-border">Cancel</SecondaryButton>
-                    <DangerButton class="ms-3" :class="{ 'opacity-25': form.processing }" :disabled="form.processing" @click="deleteUser">Delete Account</DangerButton>
+                <div class="mt-6 flex justify-end gap-3">
+                    <SecondaryButton @click="closeModal">
+                        {{ t('common.cancel') }}
+                    </SecondaryButton>
+                    <DangerButton
+                        :class="{ 'opacity-25': form.processing }"
+                        :disabled="form.processing"
+                        @click="deleteUser"
+                    >
+                        {{ t('settings.delete_account_section_title') }}
+                    </DangerButton>
                 </div>
             </div>
         </Modal>

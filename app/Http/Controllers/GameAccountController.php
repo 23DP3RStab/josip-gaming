@@ -2,41 +2,34 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Http\Requests\StoreGameAccountRequest;
+use App\Http\Requests\UpdateGameAccountRequest;
 use App\Models\GameAccount;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 
 class GameAccountController extends Controller
 {
-    public function store(Request $request)
+    public function store(StoreGameAccountRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'game_id' => 'required|exists:games,id',
-            'rank_id' => 'required|exists:ranks,id',
-            'in_game_name' => 'required|string|max:255',
-        ]);
+        $request->user()->gameAccounts()->create($request->validated());
 
-        Auth::user()->gameAccounts()->create($validated);
-        return back();
+        return back()->with('success', 'Game account added.');
     }
 
-    public function update(Request $request, GameAccount $gameAccount)
+    public function update(UpdateGameAccountRequest $request, GameAccount $gameAccount): RedirectResponse
     {
-        if ($gameAccount->user_id !== Auth::id()) abort(403);
+        $gameAccount->update($request->validated());
 
-        $validated = $request->validate([
-            'rank_id' => 'required|exists:ranks,id',
-            'in_game_name' => 'required|string|max:255',
-        ]);
-
-        $gameAccount->update($validated);
-        return back();
+        return back()->with('success', 'Game account updated.');
     }
 
-    public function destroy(GameAccount $gameAccount)
+    public function destroy(GameAccount $gameAccount): RedirectResponse
     {
-        if ($gameAccount->user_id !== Auth::id()) abort(403);
+        Gate::authorize('delete', $gameAccount);
+
         $gameAccount->delete();
-        return back();
+
+        return back()->with('success', 'Game account removed.');
     }
 }

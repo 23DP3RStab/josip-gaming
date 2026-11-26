@@ -2,56 +2,84 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
 use App\Models\Friendship;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class FriendshipController extends Controller
 {
-    public function search(Request $request)
+    public function search(Request $request): JsonResponse
     {
-        $query = $request->get('query');
-        if (strlen($query) < 2) return response()->json([]);
+        $query = trim((string) $request->query('query', ''));
 
-        $users = User::where('name', 'LIKE', "%{$query}%")
-            ->where('id', '!=', Auth::id())
-            ->limit(5)
+        if (mb_strlen($query) < 2) {
+            return response()->json([]);
+        }
+
+        $userId = $request->user()->id;
+
+        $relatedUserIds = Friendship::query()
+            ->where('user_id', $userId)
+            ->orWhere('friend_id', $userId)
+            ->get(['user_id', 'friend_id'])
+            ->flatMap(fn (Friendship $f) => [$f->user_id, $f->friend_id])
+            ->push($userId)
+            ->unique()
+            ->all();
+
+        $users = User::query()
+            ->where('name', 'LIKE', "%{$query}%")
+            ->whereNotIn('id', $relatedUserIds)
+            ->limit(8)
             ->get(['id', 'name']);
 
         return response()->json($users);
     }
 
-    public function sendRequest(User $user)
+    public function sendRequest(Request $request, User $user): RedirectResponse
     {
-        $exists = Friendship::where(function($q) use ($user) {
-            $q->where('user_id', Auth::id())->where('friend_id', $user->id);
-        })->orWhere(function($q) use ($user) {
-            $q->where('user_id', $user->id)->where('friend_id', Auth::id());
-        })->first();
+        $senderId = $request->user()->id;
 
-        if (!$exists) {
+        abort_if($user->id === $senderId, 422, 'You cannot send a friend request to yourself.');
+
+        $exists = Friendship::query()
+            ->where(function ($q) use ($senderId, $user) {
+                $q->where('user_id', $senderId)->where('friend_id', $user->id);
+            })
+            ->orWhere(function ($q) use ($senderId, $user) {
+                $q->where('user_id', $user->id)->where('friend_id', $senderId);
+            })
+            ->exists();
+
+        if (! $exists) {
             Friendship::create([
-                'user_id' => Auth::id(),
+                'user_id' => $senderId,
                 'friend_id' => $user->id,
-                'status' => 'pending'
+                'status' => Friendship::STATUS_PENDING,
             ]);
         }
 
-        return back();
+        return back()->with('success', 'Friend request sent.');
     }
 
-    public function acceptRequest(Friendship $friendship)
+    public function acceptRequest(Friendship $friendship): RedirectResponse
     {
-        if ($friendship->friend_id !== Auth::id()) abort(403);
-        $friendship->update(['status' => 'accepted']);
-        return back();
+        Gate::authorize('accept', $friendship);
+
+        $friendship->update(['status' => Friendship::STATUS_ACCEPTED]);
+
+        return back()->with('success', 'Friend request accepted.');
     }
 
-    public function declineRequest(Friendship $friendship)
+    public function declineRequest(Friendship $friendship): RedirectResponse
     {
-        if ($friendship->friend_id !== Auth::id() && $friendship->user_id !== Auth::id()) abort(403);
+        Gate::authorize('decline', $friendship);
+
         $friendship->delete();
+
         return back();
     }
 }

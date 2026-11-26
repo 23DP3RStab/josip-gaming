@@ -2,117 +2,124 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreMessageRequest;
+use App\Http\Requests\UpdateConversationRequest;
 use App\Models\Conversation;
-use App\Models\Message;
 use App\Models\User;
+use App\Services\ConversationService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
+use Inertia\Response;
 
 class ChatController extends Controller
 {
-    public function show(Conversation $conversation)
+    public function __construct(
+        private readonly ConversationService $conversationService
+    ) {}
+
+    public function show(Request $request, Conversation $conversation): Response
     {
-        if (!$conversation->users->contains(Auth::id())) {
-            abort(403);
+        Gate::authorize('view', $conversation);
+
+        $this->conversationService->expireOverdueLobbies();
+        $conversation->refresh();
+
+        if ($conversation->type === Conversation::TYPE_LOBBY && ! $conversation->expires_at) {
+            $conversation->update([
+                'expires_at' => now()->addHours(Conversation::LOBBY_DURATION_HOURS),
+            ]);
         }
 
-        if ($conversation->type === 'lobby' && !$conversation->expires_at) {
-            $conversation->update(['expires_at' => Carbon::now()->addHours(12)]);
+        $users = $conversation->users()->get(['users.id', 'users.name']);
+        $displayName = $conversation->game_name;
+
+        if ($conversation->type === Conversation::TYPE_PRIVATE) {
+            $otherUser = $users->firstWhere('id', '!=', $request->user()->id);
+            $displayName = $otherUser?->name ?? 'Private Chat';
         }
 
         return Inertia::render('Chat/Show', [
-            'conversation' => $conversation->load('users'),
-            'messages' => $conversation->messages()->with('user')->get(),
-            'votes' => DB::table('votes')->where('conversation_id', $conversation->id)->get(),
+            'conversation' => [
+                'id' => $conversation->id,
+                'type' => $conversation->type,
+                'status' => $conversation->status,
+                'game_name' => $displayName,
+                'expires_at' => $conversation->expires_at?->toIso8601String(),
+                'is_expired' => $conversation->isExpired(),
+                'users' => $users->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values(),
+            ],
+            'messages' => $conversation->messages()
+                ->with('user:id,name')
+                ->orderBy('created_at')
+                ->get()
+                ->map(fn ($msg) => [
+                    'id' => $msg->id,
+                    'user_id' => $msg->user_id,
+                    'message_text' => $msg->message_text,
+                    'created_at' => $msg->created_at?->toIso8601String(),
+                    'user' => $msg->user ? ['id' => $msg->user->id, 'name' => $msg->user->name] : null,
+                ]),
+            'votes' => $conversation->votes()->get(['id', 'user_id', 'type']),
         ]);
     }
 
-    public function startPrivateChat(User $user)
+    public function startPrivateChat(Request $request, User $user): RedirectResponse
     {
-        $conversation = Auth::user()->conversations()
-            ->where('type', 'private')
-            ->whereHas('users', function ($query) use ($user) {
-                $query->where('users.id', $user->id);
-            })
-            ->first();
+        abort_if($user->id === $request->user()->id, 422, 'You cannot start a private chat with yourself.');
 
-        if (!$conversation) {
-            DB::transaction(function () use (&$conversation, $user) {
-                $conversation = Conversation::create([
-                    'type' => 'private',
-                    'status' => 'active'
-                ]);
-                $conversation->users()->attach([Auth::id(), $user->id]);
-            });
-        }
+        $conversation = $this->conversationService->findOrCreatePrivateChat($request->user(), $user);
 
-        return redirect()->route('chat.show', $conversation->id);
+        return redirect()->route('chat.show', $conversation);
     }
 
-    public function storeMessage(Request $request, Conversation $conversation)
+    public function storeMessage(StoreMessageRequest $request, Conversation $conversation): RedirectResponse
     {
-        if (!$conversation->users->contains(Auth::id())) abort(403);
-
-        $request->validate(['message_text' => 'required|string|max:1000']);
-
         $conversation->messages()->create([
-            'user_id' => Auth::id(),
-            'message_text' => $request->message_text,
+            'user_id' => $request->user()->id,
+            'message_text' => $request->validated()['message_text'],
         ]);
 
         return back();
     }
 
-    public function leave(Conversation $conversation)
+    public function update(UpdateConversationRequest $request, Conversation $conversation): RedirectResponse
     {
-        $conversation->users()->detach(Auth::id());
+        $conversation->update([
+            'game_name' => $request->validated()['name'],
+        ]);
 
-        if ($conversation->users()->count() === 0) {
-            $conversation->delete();
-        }
+        return back();
+    }
+
+    public function leave(Request $request, Conversation $conversation): RedirectResponse
+    {
+        Gate::authorize('leave', $conversation);
+
+        $this->conversationService->leave($conversation, $request->user());
 
         return redirect()->route('dashboard');
     }
 
-    public function voteToStay(Conversation $conversation)
+    public function voteToStay(Request $request, Conversation $conversation): RedirectResponse
     {
-        DB::table('votes')->updateOrInsert(
-            ['conversation_id' => $conversation->id, 'user_id' => Auth::id(), 'type' => 'stay'],
-            ['created_at' => now()]
-        );
+        Gate::authorize('vote', $conversation);
 
-        $userCount = $conversation->users()->count();
-        $voteCount = DB::table('votes')
-            ->where('conversation_id', $conversation->id)
-            ->where('type', 'stay')
-            ->count();
-
-        if ($voteCount >= $userCount) {
-            $conversation->update([
-                'type' => 'group',
-                'expires_at' => null
-            ]);
-            DB::table('votes')->where('conversation_id', $conversation->id)->where('type', 'stay')->delete();
-        }
+        $this->conversationService->voteToStay($conversation, $request->user());
 
         return back();
     }
 
-    public function update(Request $request, Conversation $conversation)
+    public function markAsRead(Request $request, Conversation $conversation): JsonResponse
     {
-        $request->validate(['name' => 'required|string|max:255']);
-        $conversation->update(['game_name' => $request->name]);
-        return back();
-    }
+        Gate::authorize('markAsRead', $conversation);
 
-    public function markAsRead(Conversation $conversation)
-    {
-        $conversation->users()->updateExistingPivot(Auth::id(), [
-            'last_read_at' => now()
+        $conversation->users()->updateExistingPivot($request->user()->id, [
+            'last_read_at' => now(),
         ]);
+
         return response()->json(['success' => true]);
     }
 }
