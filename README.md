@@ -44,6 +44,34 @@ Josip Gaming is a Laravel 13 + Inertia/Vue 3 web application for helping gamers 
 
 ## Quick Start
 
+### One-Click Launch (Recommended)
+
+Double-click `launch.bat` on Windows, or run from a terminal:
+
+```bash
+# Windows
+launch.bat
+
+# macOS / Linux / Git Bash
+chmod +x launch.sh
+./launch.sh
+```
+
+The launcher automatically checks PHP (8.3+), Composer, and Node.js (20+), enables required PHP extensions when needed, installs or syncs Composer and npm dependencies, creates `.env` + `APP_KEY` + SQLite DB, runs migrations and initial seeding, picks a free port starting at `8000`, starts Laravel and Vite together, and opens the app in your browser.
+
+Supported launcher options:
+
+| Flag | Description |
+| :--- | :--- |
+| `--port=N` | Starting port for the Laravel server (default `8000`; auto-increments if busy) |
+| `--fresh` | Reset and re-seed the database (`migrate:fresh --seed`) before launching |
+| `--install` | Force running `composer install` and `npm install` |
+| `--test` | Run the Pest test suite before launching (aborts if tests fail) |
+| `--no-browser` | Start servers without opening the browser |
+| `--help` | Print usage help |
+
+### Manual Setup
+
 ```bash
 composer install
 npm install
