@@ -14,7 +14,15 @@ class Message extends Model
         'conversation_id',
         'user_id',
         'message_text',
+        'is_system',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_system' => 'boolean',
+        ];
+    }
 
     public function user(): BelongsTo
     {

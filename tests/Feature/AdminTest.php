@@ -90,8 +90,11 @@ test('admin can manage games, ranks, reports, and export sanitized CSV', functio
 
     // Resolve report
     $report = Report::factory()->create();
-    $this->actingAs($admin)->patch(route('admin.reports.resolve', $report))->assertRedirect();
+    $this->actingAs($admin)
+        ->patch(route('admin.reports.resolve', $report), ['action' => Report::ACTION_DISMISSED])
+        ->assertRedirect();
     expect($report->refresh()->status)->toBe(Report::STATUS_RESOLVED);
+    expect($report->resolution_action)->toBe(Report::ACTION_DISMISSED);
 
     // CSV export sanitizes formula injection
     $csvResponse = $this->actingAs($admin)->get(route('admin.export'));

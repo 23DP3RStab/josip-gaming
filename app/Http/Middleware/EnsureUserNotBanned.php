@@ -14,8 +14,7 @@ class EnsureUserNotBanned
         $user = $request->user();
 
         if ($user && $user->isBanned()) {
-            $reason = $user->ban_reason ?: 'Violation of community guidelines.';
-            $until = $user->banned_until->format('Y-m-d H:i');
+            $message = $user->formatBanMessage();
 
             Auth::guard('web')->logout();
             $request->session()->invalidate();
@@ -24,7 +23,7 @@ class EnsureUserNotBanned
             return redirect()
                 ->route('login')
                 ->withErrors([
-                    'email' => "Your account is banned until {$until}. Reason: {$reason}",
+                    'email' => $message,
                 ]);
         }
 

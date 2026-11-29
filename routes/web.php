@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\RankController as AdminRankController;
 use App\Http\Controllers\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Admin\StatsExportController as AdminStatsExportController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Admin\UserHistoryController as AdminUserHistoryController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FriendshipController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\MatchmakingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\WarningController;
 use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +39,7 @@ Route::middleware(['auth', 'not-banned'])->group(function () {
     Route::prefix('chat')->name('chat.')->group(function () {
         Route::post('/private/{user}', [ChatController::class, 'startPrivateChat'])->name('private');
         Route::get('/{conversation}', [ChatController::class, 'show'])->name('show');
+        Route::get('/{conversation}/poll', [ChatController::class, 'poll'])->name('poll');
         Route::patch('/{conversation}', [ChatController::class, 'update'])->name('update');
         Route::post('/{conversation}/messages', [ChatController::class, 'storeMessage'])->name('messages.store');
         Route::post('/{conversation}/leave', [ChatController::class, 'leave'])->name('leave');
@@ -52,14 +55,17 @@ Route::middleware(['auth', 'not-banned'])->group(function () {
     });
 
     Route::post('/reports', [ReportController::class, 'store'])->name('report.store');
+    Route::post('/warnings/{warning}/acknowledge', [WarningController::class, 'acknowledge'])->name('warnings.acknowledge');
 
     Route::prefix('admin')->name('admin.')->middleware('admin')->group(function () {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
         Route::get('/export', AdminStatsExportController::class)->name('export');
 
+        Route::get('/users/{user}', [AdminUserHistoryController::class, 'show'])->name('users.show');
         Route::patch('/users/{user}/role', [AdminUserController::class, 'toggleRole'])->name('user.role');
         Route::post('/users/{user}/ban', [AdminUserController::class, 'ban'])->name('user.ban');
         Route::post('/users/{user}/unban', [AdminUserController::class, 'unban'])->name('user.unban');
+        Route::post('/users/{user}/unmute', [AdminUserController::class, 'unmute'])->name('user.unmute');
 
         Route::post('/games', [AdminGameController::class, 'store'])->name('games.store');
         Route::delete('/games/{game}', [AdminGameController::class, 'destroy'])->name('games.destroy');
@@ -67,6 +73,7 @@ Route::middleware(['auth', 'not-banned'])->group(function () {
         Route::post('/games/{game}/ranks', [AdminRankController::class, 'store'])->name('ranks.store');
         Route::delete('/ranks/{rank}', [AdminRankController::class, 'destroy'])->name('ranks.destroy');
 
+        Route::get('/reports/{report}/transcript', [AdminReportController::class, 'transcript'])->name('reports.transcript');
         Route::patch('/reports/{report}/resolve', [AdminReportController::class, 'resolve'])->name('reports.resolve');
     });
 });

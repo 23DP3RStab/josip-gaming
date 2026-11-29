@@ -23,26 +23,53 @@ const props = defineProps({
     auth: { type: Object, required: true },
 });
 
+const liveConversation = ref(props.conversation);
+const liveMessages = ref([...props.messages]);
+const liveVotes = ref([...props.votes]);
+
 const isLeaving = ref(false);
 const showLeaveModal = ref(false);
 const reportTarget = ref(null);
+const reportMessage = ref(null);
 const messageListRef = ref(null);
 const timeLeft = ref('...');
 
+const openUserReport = (user) => {
+    reportTarget.value = user;
+    reportMessage.value = null;
+};
+
+const openMessageReport = (message) => {
+    reportTarget.value = message.user;
+    reportMessage.value = message;
+};
+
+const closeReportModal = () => {
+    reportTarget.value = null;
+    reportMessage.value = null;
+};
+
+const lastMessageId = computed(() => {
+    const list = liveMessages.value;
+    return list.length > 0 ? list[list.length - 1].id : 0;
+});
+
 const hasVotedStay = computed(() =>
-    props.votes.some((v) => v.user_id === props.auth.user.id && v.type === 'stay'),
+    liveVotes.value.some((v) => v.user_id === props.auth.user.id && v.type === 'stay'),
 );
 
+const isReportChat = computed(() => liveConversation.value.type === 'report');
+
 const updateTimer = () => {
-    if (props.conversation.is_expired) {
+    if (liveConversation.value.is_expired) {
         timeLeft.value = t('chat.expired');
         return;
     }
-    if (!props.conversation.expires_at) {
+    if (!liveConversation.value.expires_at) {
         timeLeft.value = t('chat.permanent');
         return;
     }
-    const diff = new Date(props.conversation.expires_at).getTime() - Date.now();
+    const diff = new Date(liveConversation.value.expires_at).getTime() - Date.now();
     if (diff <= 0) {
         timeLeft.value = t('chat.expired');
         return;
@@ -54,51 +81,101 @@ const updateTimer = () => {
 
 const markAsRead = async () => {
     try {
-        await axios.post(route('chat.read', props.conversation.id));
+        await axios.post(route('chat.read', liveConversation.value.id));
     } catch (error) {
         console.error('Failed to mark conversation as read', error);
     }
 };
 
-const confirmLeave = () => {
-    isLeaving.value = true;
-    showLeaveModal.value = false;
-    tabStore.removeTab(props.conversation.id);
-    router.post(route('chat.leave', props.conversation.id));
+const appendUniqueMessages = (incoming) => {
+    if (!incoming?.length) return false;
+    const seen = new Set(liveMessages.value.map((m) => m.id));
+    let added = false;
+    for (const msg of incoming) {
+        if (!seen.has(msg.id)) {
+            liveMessages.value.push(msg);
+            seen.add(msg.id);
+            added = true;
+        }
+    }
+    return added;
 };
 
 watch(
-    () => props.messages.length,
-    () => {
-        markAsRead();
+    () => props.conversation,
+    (conv, prev) => {
+        liveConversation.value = conv;
+        if (!prev || conv.id !== prev.id) {
+            liveMessages.value = [...props.messages];
+            liveVotes.value = [...props.votes];
+            updateTimer();
+            markAsRead();
+        }
     },
 );
+
+watch(
+    () => props.messages,
+    (msgs) => {
+        if (props.conversation.id === liveConversation.value.id) {
+            liveMessages.value = [...msgs];
+        }
+    },
+);
+
+watch(
+    () => props.votes,
+    (votes) => {
+        if (props.conversation.id === liveConversation.value.id) {
+            liveVotes.value = [...votes];
+        }
+    },
+);
+
+const confirmLeave = () => {
+    isLeaving.value = true;
+    showLeaveModal.value = false;
+    tabStore.removeTab(liveConversation.value.id);
+    router.post(route('chat.leave', liveConversation.value.id));
+};
 
 onMounted(() => {
     updateTimer();
     markAsRead();
 });
 
-usePolling(() => {
+// Lightweight incremental polling every 1 second
+usePolling(async () => {
     if (isLeaving.value) return;
-    return new Promise((resolve) => {
-        router.reload({
-            only: ['messages', 'votes', 'conversation'],
-            preserveScroll: true,
-            onSuccess: () => updateTimer(),
-            onFinish: () => resolve(),
+    try {
+        const { data } = await axios.get(route('chat.poll', liveConversation.value.id), {
+            params: { after_id: lastMessageId.value },
         });
-    });
-}, 3000);
+        const added = appendUniqueMessages(data.messages);
+        if (data.conversation) {
+            liveConversation.value = data.conversation;
+            tabStore.updateTabName(data.conversation.id, data.conversation.game_name || t('chat.private_chat'));
+        }
+        if (Array.isArray(data.votes)) {
+            liveVotes.value = data.votes;
+        }
+        updateTimer();
+        if (added) {
+            markAsRead();
+        }
+    } catch (error) {
+        console.error('Chat poll failed', error);
+    }
+}, 1000);
 </script>
 
 <template>
-    <Head :title="conversation.game_name || t('chat.title')" />
+    <Head :title="liveConversation.game_name || t('chat.title')" />
 
     <AuthenticatedLayout>
         <div class="p-6 h-full flex flex-col">
             <ChatHeader
-                :conversation="conversation"
+                :conversation="liveConversation"
                 :time-left="timeLeft"
                 :has-voted-stay="hasVotedStay"
                 @request-leave="showLeaveModal = true"
@@ -106,20 +183,26 @@ usePolling(() => {
 
             <div class="bg-app-sidebar rounded-xl flex-1 flex flex-col border border-app-border overflow-hidden shadow-2xl min-h-0">
                 <ParticipantBar
-                    :users="conversation.users"
+                    :users="liveConversation.users"
                     :current-user-id="auth.user.id"
-                    @report-user="reportTarget = $event"
+                    :allow-report="!isReportChat"
+                    @report-user="openUserReport"
                 />
 
                 <MessageList
                     ref="messageListRef"
-                    :messages="messages"
+                    :messages="liveMessages"
                     :current-user-id="auth.user.id"
+                    :allow-report="!isReportChat"
+                    @report-message="openMessageReport"
                 />
 
                 <MessageComposer
-                    :conversation-id="conversation.id"
-                    :disabled="Boolean(conversation.is_expired)"
+                    :conversation-id="liveConversation.id"
+                    :conversation-type="liveConversation.type"
+                    :is-expired="Boolean(liveConversation.is_expired)"
+                    :is-closed="Boolean(liveConversation.is_closed)"
+                    :mute="auth.mute"
                     @sent="messageListRef?.scrollToBottom()"
                 />
             </div>
@@ -127,9 +210,9 @@ usePolling(() => {
 
         <ConfirmModal
             :show="showLeaveModal"
-            :title="t('chat.leave_confirm_title')"
-            :message="t('chat.leave_confirm_message')"
-            :confirm-label="t('chat.leave')"
+            :title="isReportChat ? t('chat.dismiss_confirm_title') : t('chat.leave_confirm_title')"
+            :message="isReportChat ? t('chat.dismiss_confirm_message') : t('chat.leave_confirm_message')"
+            :confirm-label="isReportChat ? t('chat.dismiss_ticket') : t('chat.leave')"
             @close="showLeaveModal = false"
             @confirm="confirmLeave"
         />
@@ -137,8 +220,9 @@ usePolling(() => {
         <ReportUserModal
             :show="Boolean(reportTarget)"
             :user="reportTarget"
-            :conversation-id="conversation.id"
-            @close="reportTarget = null"
+            :conversation-id="liveConversation.id"
+            :reported-message="reportMessage"
+            @close="closeReportModal"
         />
     </AuthenticatedLayout>
 </template>

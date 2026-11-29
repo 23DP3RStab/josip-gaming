@@ -38,6 +38,10 @@ const unban = (userId) => {
     router.post(route('admin.user.unban', userId), {}, { preserveScroll: true });
 };
 
+const unmute = (userId) => {
+    router.post(route('admin.user.unmute', userId), {}, { preserveScroll: true });
+};
+
 const formatPageLabel = (label) => {
     if (label.includes('Previous')) return t('common.previous');
     if (label.includes('Next')) return t('common.next');
@@ -90,12 +94,13 @@ const formatPageLabel = (label) => {
                             class="hover:bg-app-bg/40 transition"
                         >
                             <td class="p-4">
-                                <span
-                                    class="font-bold"
-                                    :class="user.is_banned ? 'line-through text-red-500' : 'text-app-text'"
+                                <Link
+                                    :href="route('admin.users.show', user.id)"
+                                    class="font-bold hover:underline"
+                                    :class="user.is_banned ? 'line-through text-red-500' : 'text-app-text hover:text-blue-500'"
                                 >
                                     {{ user.name }}
-                                </span>
+                                </Link>
                                 <p class="text-[11px] text-app-muted">{{ user.email }}</p>
                             </td>
                             <td
@@ -105,21 +110,49 @@ const formatPageLabel = (label) => {
                                 {{ user.role }}
                             </td>
                             <td class="p-4">
-                                <span
-                                    :class="[
-                                        'text-[10px] font-black uppercase px-2 py-0.5 rounded-full',
-                                        user.is_banned
-                                            ? 'bg-red-500/15 text-red-500'
-                                            : 'bg-emerald-500/15 text-emerald-500',
-                                    ]"
-                                >
-                                    {{ user.is_banned ? t('admin.users.banned') : t('admin.users.active') }}
-                                </span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span
+                                        v-if="user.is_banned"
+                                        class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-red-500/15 text-red-500"
+                                    >
+                                        {{
+                                            user.is_permanently_banned
+                                                ? t('admin.users.perm_banned')
+                                                : t('admin.users.banned')
+                                        }}
+                                    </span>
+                                    <span
+                                        v-else-if="user.is_muted"
+                                        class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400"
+                                    >
+                                        {{ t('admin.users.muted') }}
+                                    </span>
+                                    <span
+                                        v-else
+                                        class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500"
+                                    >
+                                        {{ t('admin.users.active') }}
+                                    </span>
+
+                                    <span
+                                        v-if="user.warnings_count > 0"
+                                        class="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-500"
+                                        :title="t('admin.users.warnings_title', { count: user.warnings_count })"
+                                    >
+                                        ⚠ {{ user.warnings_count }}
+                                    </span>
+                                </div>
                             </td>
                             <td class="p-4 text-app-muted">
                                 {{ new Date(user.created_at).toLocaleDateString() }}
                             </td>
                             <td class="p-4 text-right space-x-3">
+                                <Link
+                                    :href="route('admin.users.show', user.id)"
+                                    class="text-[10px] text-blue-500 hover:text-blue-400 underline uppercase font-bold"
+                                >
+                                    {{ t('admin.users.history') }}
+                                </Link>
                                 <button
                                     v-if="user.id !== currentUserId"
                                     type="button"
@@ -127,6 +160,14 @@ const formatPageLabel = (label) => {
                                     @click="toggleRole(user.id)"
                                 >
                                     {{ t('admin.users.role') }}
+                                </button>
+                                <button
+                                    v-if="user.is_muted"
+                                    type="button"
+                                    class="text-[10px] text-orange-400 hover:text-orange-300 underline uppercase font-bold"
+                                    @click="unmute(user.id)"
+                                >
+                                    {{ t('admin.users.unmute') }}
                                 </button>
                                 <button
                                     v-if="!user.is_banned && user.id !== currentUserId"

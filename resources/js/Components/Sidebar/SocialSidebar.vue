@@ -11,6 +11,7 @@ defineProps({
     user: { type: Object, required: true },
     activeLobby: { type: Object, default: null },
     conversations: { type: Array, default: () => [] },
+    reportChats: { type: Array, default: () => [] },
     friends: { type: Array, default: () => [] },
     pendingRequests: { type: Array, default: () => [] },
 });
@@ -57,6 +58,52 @@ const openConversation = (conv) => {
                                 ×
                             </button>
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <section v-if="reportChats.length > 0" class="pb-3 border-b border-app-border">
+                <div class="flex items-center justify-between mb-2">
+                    <p class="text-[10px] text-amber-500 uppercase font-black tracking-widest">
+                        {{ t('sidebar.report_chats') }}
+                    </p>
+                    <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500">
+                        {{ reportChats.length }}
+                    </span>
+                </div>
+                <div class="space-y-1.5">
+                    <div
+                        v-for="rc in reportChats"
+                        :key="rc.id"
+                        :class="[
+                            'p-2.5 rounded-xl border cursor-pointer transition flex justify-between items-center gap-2 group',
+                            rc.report_status === 'pending'
+                                ? 'bg-amber-500/10 border-amber-500/40 hover:bg-amber-500/20'
+                                : 'bg-app-bg/70 border-app-border hover:bg-app-bg opacity-80',
+                        ]"
+                        @click="openConversation(rc)"
+                    >
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-mono font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-500">
+                                    #{{ rc.report_id }}
+                                </span>
+                                <span class="text-xs font-bold text-app-text truncate">
+                                    {{ rc.reported_name || rc.game_name }}
+                                </span>
+                            </div>
+                            <p class="text-[10px] text-app-muted mt-0.5 uppercase font-bold">
+                                {{
+                                    rc.report_status === 'pending'
+                                        ? t('chat.report_open')
+                                        : t('chat.report_resolved')
+                                }}
+                            </p>
+                        </div>
+                        <span
+                            v-if="rc.has_unread"
+                            class="w-2.5 h-2.5 shrink-0 bg-blue-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(59,130,246,1)]"
+                        />
                     </div>
                 </div>
             </section>

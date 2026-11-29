@@ -48,14 +48,11 @@ class LoginRequest extends FormRequest
         $user = Auth::user();
 
         if ($user && $user->isBanned()) {
-            $reason = $user->ban_reason ?: 'Violation of community guidelines.';
-            $until = $user->banned_until->format('Y-m-d H:i');
-
             Auth::logout();
             RateLimiter::clear($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => "Your account is banned until {$until}. Reason: {$reason}",
+                'email' => $user->formatBanMessage(),
             ]);
         }
 

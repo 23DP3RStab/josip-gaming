@@ -4,28 +4,46 @@ namespace App\Policies;
 
 use App\Models\Conversation;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 class ConversationPolicy
 {
     public function view(User $user, Conversation $conversation): bool
     {
-        return $conversation->hasParticipant($user);
+        return $conversation->canAccess($user);
     }
 
-    public function sendMessage(User $user, Conversation $conversation): bool
+    public function sendMessage(User $user, Conversation $conversation): Response
     {
-        return $conversation->hasParticipant($user) && ! $conversation->isExpired();
+        if (! $conversation->canAccess($user)) {
+            return Response::deny('You do not have access to this conversation.');
+        }
+
+        if ($conversation->isLocked()) {
+            return Response::deny('This conversation is closed.');
+        }
+
+        if ($conversation->type !== Conversation::TYPE_REPORT && $user->isMuted()) {
+            return Response::deny('You are currently chat-muted.');
+        }
+
+        return Response::allow();
     }
 
     public function update(User $user, Conversation $conversation): bool
     {
         return $conversation->hasParticipant($user)
-            && $conversation->type !== Conversation::TYPE_PRIVATE
-            && ! $conversation->isExpired();
+            && ! in_array($conversation->type, [Conversation::TYPE_PRIVATE, Conversation::TYPE_REPORT], true)
+            && ! $conversation->isLocked();
     }
 
     public function leave(User $user, Conversation $conversation): bool
     {
+        if ($conversation->type === Conversation::TYPE_REPORT) {
+            return $conversation->isClosed()
+                && $conversation->report?->reporter_id === $user->id;
+        }
+
         return $conversation->hasParticipant($user);
     }
 
@@ -33,11 +51,11 @@ class ConversationPolicy
     {
         return $conversation->hasParticipant($user)
             && $conversation->type === Conversation::TYPE_LOBBY
-            && ! $conversation->isExpired();
+            && ! $conversation->isLocked();
     }
 
     public function markAsRead(User $user, Conversation $conversation): bool
     {
-        return $conversation->hasParticipant($user);
+        return $conversation->canAccess($user);
     }
 }

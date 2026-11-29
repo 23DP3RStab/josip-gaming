@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreMessageRequest;
 use App\Http\Requests\UpdateConversationRequest;
 use App\Models\Conversation;
+use App\Models\Message;
 use App\Models\User;
 use App\Services\ConversationService;
 use Illuminate\Http\JsonResponse;
@@ -33,36 +34,49 @@ class ChatController extends Controller
             ]);
         }
 
-        $users = $conversation->users()->get(['users.id', 'users.name']);
-        $displayName = $conversation->game_name;
-
-        if ($conversation->type === Conversation::TYPE_PRIVATE) {
-            $otherUser = $users->firstWhere('id', '!=', $request->user()->id);
-            $displayName = $otherUser?->name ?? 'Private Chat';
+        if ($conversation->type === Conversation::TYPE_REPORT && $request->user()->isAdmin()) {
+            $conversation->users()->syncWithoutDetaching([
+                $request->user()->id => ['last_read_at' => now()],
+            ]);
         }
 
         return Inertia::render('Chat/Show', [
-            'conversation' => [
-                'id' => $conversation->id,
-                'type' => $conversation->type,
-                'status' => $conversation->status,
-                'game_name' => $displayName,
-                'expires_at' => $conversation->expires_at?->toIso8601String(),
-                'is_expired' => $conversation->isExpired(),
-                'users' => $users->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values(),
-            ],
+            'conversation' => $this->serializeConversation($conversation, $request->user()),
             'messages' => $conversation->messages()
-                ->with('user:id,name')
-                ->orderBy('created_at')
+                ->with('user:id,name,role')
+                ->orderBy('id')
                 ->get()
-                ->map(fn ($msg) => [
-                    'id' => $msg->id,
-                    'user_id' => $msg->user_id,
-                    'message_text' => $msg->message_text,
-                    'created_at' => $msg->created_at?->toIso8601String(),
-                    'user' => $msg->user ? ['id' => $msg->user->id, 'name' => $msg->user->name] : null,
-                ]),
+                ->map(fn (Message $msg) => $this->serializeMessage($msg))
+                ->values(),
             'votes' => $conversation->votes()->get(['id', 'user_id', 'type']),
+        ]);
+    }
+
+    public function poll(Request $request, Conversation $conversation): JsonResponse
+    {
+        Gate::authorize('view', $conversation);
+
+        if ($conversation->type === Conversation::TYPE_LOBBY) {
+            $this->conversationService->expireOverdueLobbies();
+            $conversation->refresh();
+        }
+
+        $afterId = max(0, $request->integer('after_id', 0));
+
+        $newMessages = $conversation->messages()
+            ->where('id', '>', $afterId)
+            ->with('user:id,name,role')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Message $msg) => $this->serializeMessage($msg))
+            ->values();
+
+        return response()->json([
+            'messages' => $newMessages,
+            'votes' => $conversation->type === Conversation::TYPE_LOBBY
+                ? $conversation->votes()->get(['id', 'user_id', 'type'])
+                : [],
+            'conversation' => $this->serializeConversation($conversation, $request->user()),
         ]);
     }
 
@@ -77,9 +91,22 @@ class ChatController extends Controller
 
     public function storeMessage(StoreMessageRequest $request, Conversation $conversation): RedirectResponse
     {
+        $user = $request->user();
+
+        if ($conversation->type === Conversation::TYPE_REPORT && $user->isAdmin()) {
+            $conversation->users()->syncWithoutDetaching([
+                $user->id => ['last_read_at' => now()],
+            ]);
+        }
+
         $conversation->messages()->create([
-            'user_id' => $request->user()->id,
+            'user_id' => $user->id,
             'message_text' => $request->validated()['message_text'],
+            'is_system' => false,
+        ]);
+
+        $conversation->users()->updateExistingPivot($user->id, [
+            'last_read_at' => now(),
         ]);
 
         return back();
@@ -116,10 +143,85 @@ class ChatController extends Controller
     {
         Gate::authorize('markAsRead', $conversation);
 
-        $conversation->users()->updateExistingPivot($request->user()->id, [
+        $userId = $request->user()->id;
+
+        if ($conversation->type === Conversation::TYPE_REPORT) {
+            $conversation->users()->syncWithoutDetaching([
+                $userId => ['last_read_at' => now()],
+            ]);
+        }
+
+        $conversation->users()->updateExistingPivot($userId, [
             'last_read_at' => now(),
         ]);
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeConversation(Conversation $conversation, User $viewer): array
+    {
+        $users = $conversation->users()->get(['users.id', 'users.name', 'users.role']);
+        $displayName = $conversation->game_name;
+
+        if ($conversation->type === Conversation::TYPE_PRIVATE) {
+            $otherUser = $users->firstWhere('id', '!=', $viewer->id);
+            $displayName = $otherUser?->name ?? 'Private Chat';
+        }
+
+        $reportData = null;
+        if ($conversation->type === Conversation::TYPE_REPORT) {
+            $report = $conversation->report()->with(['reporter:id,name', 'reported:id,name'])->first();
+            if ($report) {
+                $reportData = [
+                    'id' => $report->id,
+                    'status' => $report->status,
+                    'resolution_action' => $report->resolution_action,
+                    'reason' => $report->reason,
+                    'reporter_id' => $report->reporter_id,
+                    'reporter_name' => $report->reporter?->name,
+                    'reported_name' => $report->reported?->name,
+                    'can_dismiss' => $conversation->isClosed() && $report->reporter_id === $viewer->id,
+                ];
+            }
+        }
+
+        return [
+            'id' => $conversation->id,
+            'type' => $conversation->type,
+            'status' => $conversation->status,
+            'game_name' => $displayName,
+            'expires_at' => $conversation->expires_at?->toIso8601String(),
+            'is_expired' => $conversation->isExpired(),
+            'is_closed' => $conversation->isClosed(),
+            'is_locked' => $conversation->isLocked(),
+            'report' => $reportData,
+            'users' => $users->map(fn (User $u) => [
+                'id' => $u->id,
+                'name' => $u->name,
+                'role' => $u->role,
+            ])->values(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeMessage(Message $msg): array
+    {
+        return [
+            'id' => $msg->id,
+            'user_id' => $msg->user_id,
+            'message_text' => $msg->message_text,
+            'is_system' => (bool) $msg->is_system,
+            'created_at' => $msg->created_at?->toIso8601String(),
+            'user' => $msg->user ? [
+                'id' => $msg->user->id,
+                'name' => $msg->user->name,
+                'role' => $msg->user->role,
+            ] : null,
+        ];
     }
 }

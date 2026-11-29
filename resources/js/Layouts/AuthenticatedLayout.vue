@@ -8,6 +8,7 @@ import MatchmakingSidebar from '@/Components/Sidebar/MatchmakingSidebar.vue';
 import ChatTabBar from '@/Components/Sidebar/ChatTabBar.vue';
 import SocialSidebar from '@/Components/Sidebar/SocialSidebar.vue';
 import FlashToast from '@/Components/FlashToast.vue';
+import WarningNoticeModal from '@/Components/Modals/WarningNoticeModal.vue';
 
 const page = usePage();
 const queueStore = useQueueStore();
@@ -16,6 +17,7 @@ const tabStore = useTabStore();
 const user = computed(() => page.props.auth.user);
 const gameAccounts = computed(() => page.props.auth.gameAccounts || []);
 const conversations = computed(() => page.props.auth.conversations || []);
+const reportChats = computed(() => page.props.auth.reportChats || []);
 const activeLobby = computed(() => page.props.auth.activeLobby || null);
 const activeQueue = computed(() => page.props.auth.activeQueue || null);
 const friends = computed(() => page.props.auth.friends || []);
@@ -48,7 +50,7 @@ usePolling(() => {
             onFinish: () => resolve(),
         });
     });
-}, 5000);
+}, 3000);
 </script>
 
 <template>
@@ -71,10 +73,12 @@ usePolling(() => {
             :user="user"
             :active-lobby="activeLobby"
             :conversations="conversations"
+            :report-chats="reportChats"
             :friends="friends"
             :pending-requests="pendingRequests"
         />
 
+        <WarningNoticeModal />
         <FlashToast />
     </div>
 </template>

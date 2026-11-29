@@ -51,10 +51,19 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user->only(['id', 'name', 'email', 'role']),
                 'role' => $user->role,
+                'mute' => $user->isMuted() ? [
+                    'until' => $user->muted_until?->toIso8601String(),
+                    'reason' => $user->mute_reason,
+                ] : null,
+                'unacknowledgedWarnings' => $user->warnings()
+                    ->unacknowledged()
+                    ->latest()
+                    ->get(['id', 'reason', 'report_id', 'created_at']),
                 'games' => fn () => Game::with('ranks')->orderBy('name')->get(),
                 'gameAccounts' => $user->gameAccounts()->with(['game.ranks', 'rank'])->get(),
                 'activeLobby' => $sidebar['activeLobby'],
                 'conversations' => $sidebar['conversations'],
+                'reportChats' => $sidebar['reportChats'],
                 'activeQueue' => $activeQueue ? [
                     'id' => $activeQueue->id,
                     'game_account_id' => $activeQueue->game_account_id,

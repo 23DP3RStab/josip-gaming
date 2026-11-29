@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Conversation extends Model
 {
@@ -18,9 +19,13 @@ class Conversation extends Model
 
     public const TYPE_PRIVATE = 'private';
 
+    public const TYPE_REPORT = 'report';
+
     public const STATUS_ACTIVE = 'active';
 
     public const STATUS_EXPIRED = 'expired';
+
+    public const STATUS_CLOSED = 'closed';
 
     public const LOBBY_DURATION_HOURS = 12;
 
@@ -55,6 +60,11 @@ class Conversation extends Model
         return $this->hasMany(Vote::class);
     }
 
+    public function report(): HasOne
+    {
+        return $this->hasOne(Report::class, 'report_conversation_id');
+    }
+
     public function scopeNotExpired(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_ACTIVE)
@@ -70,6 +80,16 @@ class Conversation extends Model
             || ($this->expires_at !== null && $this->expires_at->isPast());
     }
 
+    public function isClosed(): bool
+    {
+        return $this->status === self::STATUS_CLOSED;
+    }
+
+    public function isLocked(): bool
+    {
+        return $this->isExpired() || $this->isClosed();
+    }
+
     public function hasParticipant(User $user): bool
     {
         if ($this->relationLoaded('users')) {
@@ -77,5 +97,14 @@ class Conversation extends Model
         }
 
         return $this->users()->where('users.id', $user->id)->exists();
+    }
+
+    public function canAccess(User $user): bool
+    {
+        if ($this->type === self::TYPE_REPORT) {
+            return $user->isAdmin() || $this->hasParticipant($user);
+        }
+
+        return $this->hasParticipant($user);
     }
 }

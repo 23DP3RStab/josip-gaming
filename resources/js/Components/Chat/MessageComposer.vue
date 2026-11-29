@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 
@@ -6,15 +7,26 @@ const { t } = useI18n();
 
 const props = defineProps({
     conversationId: { type: Number, required: true },
-    disabled: { type: Boolean, default: false },
+    conversationType: { type: String, default: 'lobby' },
+    isExpired: { type: Boolean, default: false },
+    isClosed: { type: Boolean, default: false },
+    mute: { type: Object, default: null },
 });
 
 const emit = defineEmits(['sent']);
 
 const form = useForm({ message_text: '' });
 
+const isMutedHere = computed(() => Boolean(props.mute) && props.conversationType !== 'report');
+const isDisabled = computed(() => props.isClosed || props.isExpired || isMutedHere.value);
+
+const mutedUntilFormatted = computed(() => {
+    if (!props.mute?.until) return '';
+    return new Date(props.mute.until).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+});
+
 const submit = () => {
-    if (props.disabled || !form.message_text.trim()) return;
+    if (isDisabled.value || !form.message_text.trim()) return;
 
     form.post(route('chat.messages.store', props.conversationId), {
         preserveScroll: true,
@@ -27,8 +39,19 @@ const submit = () => {
 </script>
 
 <template>
-    <div v-if="disabled" class="p-4 bg-app-bg/50 border-t border-app-border text-center text-xs text-app-muted">
+    <div v-if="isClosed" class="p-4 bg-app-bg/50 border-t border-app-border text-center text-xs text-app-muted">
+        {{ t('chat.closed_report_notice') }}
+    </div>
+
+    <div v-else-if="isExpired" class="p-4 bg-app-bg/50 border-t border-app-border text-center text-xs text-app-muted">
         {{ t('chat.expired_notice') }}
+    </div>
+
+    <div
+        v-else-if="isMutedHere"
+        class="p-4 bg-red-500/10 border-t border-red-500/30 text-center text-xs text-red-400 font-medium"
+    >
+        {{ t('chat.muted_notice', { until: mutedUntilFormatted, reason: mute?.reason || '' }) }}
     </div>
 
     <form
@@ -39,7 +62,7 @@ const submit = () => {
         <input
             v-model="form.message_text"
             type="text"
-            :placeholder="t('chat.message_placeholder')"
+            :placeholder="conversationType === 'report' ? t('chat.report_message_placeholder') : t('chat.message_placeholder')"
             class="flex-1 bg-app-sidebar border border-app-border rounded-xl text-sm text-app-text placeholder:text-app-muted focus:ring-blue-500"
         />
         <button

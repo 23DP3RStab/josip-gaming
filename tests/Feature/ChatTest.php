@@ -101,3 +101,56 @@ test('private chat reuses existing conversation, blocks self-chat, and blocks re
         ->patch(route('chat.update', $conversation), ['name' => 'Nope'])
         ->assertForbidden();
 });
+
+test('incremental chat poll returns only messages after after_id and enforces access', function () {
+    $member = User::factory()->create();
+    $outsider = User::factory()->create();
+    $conversation = Conversation::factory()->create();
+    $conversation->users()->attach($member->id);
+
+    $first = $conversation->messages()->create(['user_id' => $member->id, 'message_text' => 'First']);
+    $second = $conversation->messages()->create(['user_id' => $member->id, 'message_text' => 'Second']);
+
+    $this->actingAs($outsider)
+        ->getJson(route('chat.poll', $conversation))
+        ->assertForbidden();
+
+    $this->actingAs($member)
+        ->getJson(route('chat.poll', ['conversation' => $conversation->id, 'after_id' => $first->id]))
+        ->assertOk()
+        ->assertJsonCount(1, 'messages')
+        ->assertJsonPath('messages.0.id', $second->id)
+        ->assertJsonPath('messages.0.message_text', 'Second');
+});
+
+test('muted users cannot message normal chats but can still message in report chats', function () {
+    $mutedUser = User::factory()->create();
+    $mutedUser->mute(24, 'Spamming');
+    $target = User::factory()->create();
+
+    $lobby = Conversation::factory()->create();
+    $lobby->users()->attach($mutedUser->id);
+
+    $this->actingAs($mutedUser)
+        ->post(route('chat.messages.store', $lobby), ['message_text' => 'Blocked'])
+        ->assertForbidden();
+
+    $this->actingAs($mutedUser)
+        ->post(route('report.store'), [
+            'reported_id' => $target->id,
+            'reason' => 'Appeal / harassment',
+        ])
+        ->assertRedirect();
+
+    $reportConv = Conversation::where('type', Conversation::TYPE_REPORT)->firstOrFail();
+
+    $this->actingAs($mutedUser)
+        ->post(route('chat.messages.store', $reportConv), ['message_text' => 'Hello admins'])
+        ->assertRedirect();
+
+    $this->assertDatabaseHas('messages', [
+        'conversation_id' => $reportConv->id,
+        'user_id' => $mutedUser->id,
+        'message_text' => 'Hello admins',
+    ]);
+});

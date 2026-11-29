@@ -25,6 +25,9 @@ class User extends Authenticatable
         'role',
         'banned_until',
         'ban_reason',
+        'is_permanently_banned',
+        'muted_until',
+        'mute_reason',
     ];
 
     protected $hidden = [
@@ -38,6 +41,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'banned_until' => 'datetime',
+            'is_permanently_banned' => 'boolean',
+            'muted_until' => 'datetime',
         ];
     }
 
@@ -48,7 +53,21 @@ class User extends Authenticatable
 
     public function isBanned(): bool
     {
-        return $this->banned_until !== null && $this->banned_until->isFuture();
+        return (bool) $this->is_permanently_banned
+            || ($this->banned_until !== null && $this->banned_until->isFuture());
+    }
+
+    public function formatBanMessage(): string
+    {
+        $reason = $this->ban_reason ?: 'Violation of community guidelines.';
+
+        if ($this->is_permanently_banned) {
+            return "Your account has been permanently banned. Reason: {$reason}";
+        }
+
+        $until = $this->banned_until?->format('Y-m-d H:i') ?? 'unknown';
+
+        return "Your account is banned until {$until}. Reason: {$reason}";
     }
 
     public function ban(int $days, string $reason): void
@@ -56,6 +75,16 @@ class User extends Authenticatable
         $this->update([
             'banned_until' => now()->addDays($days),
             'ban_reason' => $reason,
+            'is_permanently_banned' => false,
+        ]);
+    }
+
+    public function permanentBan(string $reason): void
+    {
+        $this->update([
+            'banned_until' => null,
+            'ban_reason' => $reason,
+            'is_permanently_banned' => true,
         ]);
     }
 
@@ -64,6 +93,28 @@ class User extends Authenticatable
         $this->update([
             'banned_until' => null,
             'ban_reason' => null,
+            'is_permanently_banned' => false,
+        ]);
+    }
+
+    public function isMuted(): bool
+    {
+        return $this->muted_until !== null && $this->muted_until->isFuture();
+    }
+
+    public function mute(int $hours, string $reason): void
+    {
+        $this->update([
+            'muted_until' => now()->addHours($hours),
+            'mute_reason' => $reason,
+        ]);
+    }
+
+    public function unmute(): void
+    {
+        $this->update([
+            'muted_until' => null,
+            'mute_reason' => null,
         ]);
     }
 
@@ -109,6 +160,16 @@ class User extends Authenticatable
     public function reportsReceived(): HasMany
     {
         return $this->hasMany(Report::class, 'reported_id');
+    }
+
+    public function warnings(): HasMany
+    {
+        return $this->hasMany(UserWarning::class);
+    }
+
+    public function moderationActions(): HasMany
+    {
+        return $this->hasMany(ModerationAction::class);
     }
 
     /**
