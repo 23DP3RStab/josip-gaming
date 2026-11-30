@@ -31,8 +31,20 @@ const isLeaving = ref(false);
 const showLeaveModal = ref(false);
 const reportTarget = ref(null);
 const reportMessage = ref(null);
+const blockTarget = ref(null);
 const messageListRef = ref(null);
 const timeLeft = ref('...');
+
+const confirmBlockUser = () => {
+    if (!blockTarget.value) return;
+    const targetId = blockTarget.value.id;
+    blockTarget.value = null;
+    router.post(route('blocks.store', targetId), {}, { preserveScroll: true });
+};
+
+const unblockUser = (user) => {
+    router.delete(route('blocks.destroy', user.id), { preserveScroll: true });
+};
 
 const openUserReport = (user) => {
     reportTarget.value = user;
@@ -197,7 +209,10 @@ usePolling(async () => {
                     :users="liveConversation.users"
                     :current-user-id="auth.user.id"
                     :allow-report="!isReportChat"
+                    :allow-block="!isReportChat"
                     @report-user="openUserReport"
+                    @block-user="blockTarget = $event"
+                    @unblock-user="unblockUser"
                 />
 
                 <MessageList
@@ -213,6 +228,9 @@ usePolling(async () => {
                     :conversation-type="liveConversation.type"
                     :is-expired="Boolean(liveConversation.is_expired)"
                     :is-closed="Boolean(liveConversation.is_closed)"
+                    :is-blocked-private="Boolean(liveConversation.is_blocked_private)"
+                    :blocked-by-me="Boolean(liveConversation.blocked_by_me)"
+                    :other-user-id="liveConversation.other_user_id"
                     :mute="auth.mute"
                     @sent="messageListRef?.scrollToBottom()"
                 />
@@ -226,6 +244,15 @@ usePolling(async () => {
             :confirm-label="isReportChat ? t('chat.dismiss_ticket') : t('chat.leave')"
             @close="showLeaveModal = false"
             @confirm="confirmLeave"
+        />
+
+        <ConfirmModal
+            :show="Boolean(blockTarget)"
+            :title="t('blocks.confirm_title', { name: blockTarget?.name || '' })"
+            :message="t('blocks.confirm_message')"
+            :confirm-label="t('blocks.block_user')"
+            @close="blockTarget = null"
+            @confirm="confirmBlockUser"
         />
 
         <ReportUserModal

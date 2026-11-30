@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+import { router, useForm } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 
 const { t } = useI18n();
@@ -10,6 +10,9 @@ const props = defineProps({
     conversationType: { type: String, default: 'lobby' },
     isExpired: { type: Boolean, default: false },
     isClosed: { type: Boolean, default: false },
+    isBlockedPrivate: { type: Boolean, default: false },
+    blockedByMe: { type: Boolean, default: false },
+    otherUserId: { type: Number, default: null },
     mute: { type: Object, default: null },
 });
 
@@ -18,12 +21,19 @@ const emit = defineEmits(['sent']);
 const form = useForm({ message_text: '' });
 
 const isMutedHere = computed(() => Boolean(props.mute) && props.conversationType !== 'report');
-const isDisabled = computed(() => props.isClosed || props.isExpired || isMutedHere.value);
+const isDisabled = computed(
+    () => props.isClosed || props.isExpired || props.isBlockedPrivate || isMutedHere.value,
+);
 
 const mutedUntilFormatted = computed(() => {
     if (!props.mute?.until) return '';
     return new Date(props.mute.until).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
 });
+
+const unblockOther = () => {
+    if (!props.otherUserId) return;
+    router.delete(route('blocks.destroy', props.otherUserId), { preserveScroll: true });
+};
 
 const submit = () => {
     if (isDisabled.value || !form.message_text.trim()) return;
@@ -45,6 +55,23 @@ const submit = () => {
 
     <div v-else-if="isExpired" class="p-4 bg-app-bg/50 border-t border-app-border text-center text-xs text-app-muted">
         {{ t('chat.expired_notice') }}
+    </div>
+
+    <div
+        v-else-if="isBlockedPrivate"
+        class="p-4 bg-red-500/10 border-t border-red-500/25 flex flex-wrap items-center justify-center gap-3 text-xs text-red-400 font-medium"
+    >
+        <span>
+            {{ blockedByMe ? t('blocks.dm_blocked_by_me') : t('blocks.dm_blocked_by_other') }}
+        </span>
+        <button
+            v-if="blockedByMe && otherUserId"
+            type="button"
+            class="px-3 py-1 rounded-lg bg-app-surface border border-app-border text-app-text hover:border-blue-500/50 text-[11px] font-bold transition"
+            @click="unblockOther"
+        >
+            {{ t('blocks.unblock') }}
+        </button>
     </div>
 
     <div

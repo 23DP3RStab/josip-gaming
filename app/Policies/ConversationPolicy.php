@@ -27,6 +27,16 @@ class ConversationPolicy
             return Response::deny('You are currently chat-muted.');
         }
 
+        if ($conversation->type === Conversation::TYPE_PRIVATE) {
+            $otherUserId = $conversation->users()
+                ->where('users.id', '!=', $user->id)
+                ->value('users.id');
+
+            if ($otherUserId !== null && $user->hasBlockBetween((int) $otherUserId)) {
+                return Response::deny('Messaging is unavailable because a block is active between you.');
+            }
+        }
+
         return Response::allow();
     }
 

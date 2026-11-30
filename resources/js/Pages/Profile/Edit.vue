@@ -5,6 +5,8 @@ import { useI18n } from 'vue-i18n';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppearanceSettings from '@/Components/Profile/AppearanceSettings.vue';
 import GameIdentitiesSection from '@/Components/Profile/GameIdentitiesSection.vue';
+import ActiveSessionsSection from '@/Components/Profile/ActiveSessionsSection.vue';
+import BlockedUsersSection from '@/Components/Profile/BlockedUsersSection.vue';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm.vue';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
 import DeleteUserForm from './Partials/DeleteUserForm.vue';
@@ -21,6 +23,9 @@ const availableGames = computed(() => page.props.auth.games || []);
 
 defineProps({
     status: { type: String, default: '' },
+    sessions: { type: Array, default: () => [] },
+    blockedUsers: { type: Array, default: () => [] },
+    sessionDriver: { type: String, default: 'database' },
 });
 
 const logout = () => {
@@ -59,6 +64,13 @@ const logout = () => {
             <div class="p-6 bg-app-surface border border-app-border rounded-2xl shadow-sm">
                 <UpdatePasswordForm />
             </div>
+
+            <ActiveSessionsSection
+                :sessions="sessions"
+                :session-driver="sessionDriver"
+            />
+
+            <BlockedUsersSection :blocked-users="blockedUsers" />
 
             <div class="p-6 bg-red-500/5 border border-red-500/25 rounded-2xl">
                 <div class="flex flex-wrap gap-4 justify-between items-center">

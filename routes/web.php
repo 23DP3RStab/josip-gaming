@@ -14,6 +14,9 @@ use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\MatchmakingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SessionController;
+use App\Http\Controllers\UserBlockController;
+use App\Http\Controllers\UserStatusController;
 use App\Http\Controllers\WarningController;
 use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +29,12 @@ Route::middleware(['auth', 'not-banned'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::patch('/profile/status', [UserStatusController::class, 'update'])->name('profile.status.update');
+    Route::delete('/profile/sessions', [SessionController::class, 'destroyOthers'])->name('profile.sessions.destroy-others');
+    Route::delete('/profile/sessions/{session}', [SessionController::class, 'destroy'])->name('profile.sessions.destroy');
+
+    Route::post('/blocks/{user}', [UserBlockController::class, 'store'])->name('blocks.store');
+    Route::delete('/blocks/{user}', [UserBlockController::class, 'destroy'])->name('blocks.destroy');
 
     Route::resource('game-accounts', GameAccountController::class)
         ->only(['store', 'update', 'destroy']);

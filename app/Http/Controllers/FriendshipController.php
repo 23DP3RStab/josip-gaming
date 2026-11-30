@@ -19,13 +19,15 @@ class FriendshipController extends Controller
             return response()->json([]);
         }
 
-        $userId = $request->user()->id;
+        $user = $request->user();
+        $userId = $user->id;
 
         $relatedUserIds = Friendship::query()
             ->where('user_id', $userId)
             ->orWhere('friend_id', $userId)
             ->get(['user_id', 'friend_id'])
             ->flatMap(fn (Friendship $f) => [$f->user_id, $f->friend_id])
+            ->merge($user->blockedRelationUserIds())
             ->push($userId)
             ->unique()
             ->all();
@@ -41,9 +43,14 @@ class FriendshipController extends Controller
 
     public function sendRequest(Request $request, User $user): RedirectResponse
     {
-        $senderId = $request->user()->id;
+        $sender = $request->user();
+        $senderId = $sender->id;
 
         abort_if($user->id === $senderId, 422, 'You cannot send a friend request to yourself.');
+
+        if ($sender->hasBlockBetween($user)) {
+            return back()->with('error', 'You cannot send a friend request to this player.');
+        }
 
         $exists = Friendship::query()
             ->where(function ($q) use ($senderId, $user) {
@@ -68,6 +75,13 @@ class FriendshipController extends Controller
     public function acceptRequest(Friendship $friendship): RedirectResponse
     {
         Gate::authorize('accept', $friendship);
+
+        $friendship->loadMissing(['user', 'friend']);
+        if ($friendship->user && $friendship->friend && $friendship->user->hasBlockBetween($friendship->friend)) {
+            $friendship->delete();
+
+            return back()->with('error', 'Cannot accept friend request while a block is active.');
+        }
 
         $friendship->update(['status' => Friendship::STATUS_ACCEPTED]);
 

@@ -84,6 +84,10 @@ class ChatController extends Controller
     {
         abort_if($user->id === $request->user()->id, 422, 'You cannot start a private chat with yourself.');
 
+        if ($request->user()->hasBlockBetween($user)) {
+            return back()->with('error', 'You cannot message this player while a block is active.');
+        }
+
         $conversation = $this->conversationService->findOrCreatePrivateChat($request->user(), $user);
 
         return redirect()->route('chat.show', $conversation);
@@ -163,12 +167,27 @@ class ChatController extends Controller
      */
     private function serializeConversation(Conversation $conversation, User $viewer): array
     {
-        $users = $conversation->users()->get(['users.id', 'users.name', 'users.role']);
+        $users = $conversation->users()->get([
+            'users.id',
+            'users.name',
+            'users.role',
+            'users.status',
+            'users.last_seen_at',
+        ]);
+        $myBlockedIds = $viewer->blocks()->pluck('blocked_id')->all();
         $displayName = $conversation->game_name;
+        $isBlockedPrivate = false;
+        $blockedByMe = false;
+        $otherPrivateUserId = null;
 
         if ($conversation->type === Conversation::TYPE_PRIVATE) {
             $otherUser = $users->firstWhere('id', '!=', $viewer->id);
             $displayName = $otherUser?->name ?? 'Private Chat';
+            if ($otherUser) {
+                $otherPrivateUserId = $otherUser->id;
+                $blockedByMe = in_array($otherUser->id, $myBlockedIds, true);
+                $isBlockedPrivate = $blockedByMe || $viewer->isBlockedBy($otherUser);
+            }
         }
 
         $reportData = null;
@@ -197,11 +216,16 @@ class ChatController extends Controller
             'is_expired' => $conversation->isExpired(),
             'is_closed' => $conversation->isClosed(),
             'is_locked' => $conversation->isLocked(),
+            'is_blocked_private' => $isBlockedPrivate,
+            'blocked_by_me' => $blockedByMe,
+            'other_user_id' => $otherPrivateUserId,
             'report' => $reportData,
             'users' => $users->map(fn (User $u) => [
                 'id' => $u->id,
                 'name' => $u->name,
                 'role' => $u->role,
+                'status' => $u->effectiveStatus(),
+                'is_blocked' => in_array($u->id, $myBlockedIds, true),
             ])->values(),
         ];
     }

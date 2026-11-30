@@ -12,13 +12,18 @@ let hideTimer = null;
 const flash = computed(() => page.props.flash || {});
 const serverMessage = computed(() => flash.value.error || flash.value.success || flash.value.status || '');
 const serverType = computed(() => (flash.value.error ? 'error' : 'success'));
+const isDnd = computed(() => page.props.auth?.user?.status === 'dnd');
 
 const activeToast = computed(() => {
-    if (clientToast.value) return clientToast.value;
-    if (serverVisible.value && serverMessage.value) {
-        return { message: serverMessage.value, type: serverType.value };
-    }
-    return null;
+    const candidate = clientToast.value
+        ? clientToast.value
+        : serverVisible.value && serverMessage.value
+          ? { message: serverMessage.value, type: serverType.value }
+          : null;
+
+    if (!candidate) return null;
+    if (isDnd.value && candidate.type !== 'error') return null;
+    return candidate;
 });
 
 watch(

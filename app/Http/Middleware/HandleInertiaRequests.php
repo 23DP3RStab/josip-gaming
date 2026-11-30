@@ -6,6 +6,7 @@ use App\Models\Conversation;
 use App\Models\Friendship;
 use App\Models\Game;
 use App\Services\ConversationService;
+use App\Services\SessionService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -14,7 +15,8 @@ class HandleInertiaRequests extends Middleware
     protected $rootView = 'app';
 
     public function __construct(
-        private readonly ConversationService $conversationService
+        private readonly ConversationService $conversationService,
+        private readonly SessionService $sessionService
     ) {}
 
     /**
@@ -45,12 +47,18 @@ class HandleInertiaRequests extends Middleware
 
         $sidebar = $this->conversationService->getSidebarConversations($user, $currentChatId);
         $activeQueue = $user->matchQueue()->with(['game:id,name', 'rank:id,name'])->first();
+        $blockedRelationIds = $user->blockedRelationUserIds();
 
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $user->only(['id', 'name', 'email', 'role']),
+                'user' => [
+                    ...$user->only(['id', 'name', 'email', 'role', 'status']),
+                    'effective_status' => $user->effectiveStatus(),
+                ],
                 'role' => $user->role,
+                'activeSessionsCount' => $this->sessionService->countActiveSessions($user),
+                'blockedUserIds' => $user->blocks()->pluck('blocked_id')->values(),
                 'mute' => $user->isMuted() ? [
                     'until' => $user->muted_until?->toIso8601String(),
                     'reason' => $user->mute_reason,
@@ -78,6 +86,10 @@ class HandleInertiaRequests extends Middleware
                 'friends' => $user->getFriendsList(),
                 'pendingRequests' => $user->receivedFriendships()
                     ->where('status', Friendship::STATUS_PENDING)
+                    ->when(
+                        count($blockedRelationIds) > 0,
+                        fn ($q) => $q->whereNotIn('user_id', $blockedRelationIds)
+                    )
                     ->with('user:id,name')
                     ->get()
                     ->map(fn (Friendship $req) => [

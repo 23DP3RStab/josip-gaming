@@ -336,5 +336,40 @@
             "fair_play_title": "Draugi un Aktīva Moderācija",
             "fair_play_desc": "Veido draugu sarakstu, raksti privāti un uzturi godīgu spēli ar pārbaudītiem ziņojumiem."
         }
+    },
+    "status": {
+        "set_status": "Statuss",
+        "online": "Tiešsaistē",
+        "online_desc": "Redzams draugiem un čata dalībniekiem.",
+        "dnd": "Netraucēt",
+        "dnd_desc": "Izslēdz paziņojumu logus un nelasīto ziņu mirgošanu.",
+        "offline": "Rādīties Bezsaistē",
+        "offline_desc": "Citiem lietotājiem tu rādīsies kā bezsaistē."
+    },
+    "blocks": {
+        "title": "Bloķētie Lietotāji",
+        "description": "Bloķētie spēlētāji nevar sūtīt draudzības pieprasījumus, rakstīt privāti vai nonākt vienā lobijā ar tevi.",
+        "empty": "Tu neesi nevienu bloķējis.",
+        "block_user": "Bloķēt",
+        "unblock": "Atbloķēt",
+        "blocked_badge": "Bloķēts",
+        "blocked_on": "Bloķēts {date}",
+        "confirm_title": "Bloķēt {name}?",
+        "confirm_message": "Bloķējot šo spēlētāju, viņš tiks noņemts no draugu saraksta, tiks liegti draudzības pieprasījumi un privātās ziņas, kā arī jūs nenonāksiet vienā lobijā.",
+        "dm_blocked_by_me": "Tu esi bloķējis šo spēlētāju. Atbloķē viņu, lai atsāktu saraksti.",
+        "dm_blocked_by_other": "Pašlaik šajā privātajā čatā nevari sūtīt ziņas."
+    },
+    "sessions": {
+        "title": "Aktīvās Sesijas",
+        "description": "Pārvaldi ierīces, kurās pašlaik esi pieslēdzies savam kontam, un izraksties no nepazīstamām sesijām.",
+        "multiple_badge": "{count} aktīvas sesijas",
+        "this_device": "Šī ierīce",
+        "active_now": "Aktīvs tagad",
+        "last_active": "Pēdējā aktivitāte {time}",
+        "revoke": "Izrakstīt",
+        "logout_others": "Izrakstīt Citas Ierīces",
+        "logout_others_title": "Izrakstīt Visas Citas Ierīces",
+        "logout_others_desc": "Ievadi savu paroli, lai izrakstītu visas pārējās pārlūka sesijas un atceltu 'Palikt pieslēgtam' sīkdatnes citās ierīcēs.",
+        "driver_warning": "Datubāzes sesijas šajā vidē nav ieslēgtas, tāpēc tiek rādīta tikai pašreizējā sesija."
     }
 }

@@ -22,6 +22,7 @@ const activeLobby = computed(() => page.props.auth.activeLobby || null);
 const activeQueue = computed(() => page.props.auth.activeQueue || null);
 const friends = computed(() => page.props.auth.friends || []);
 const pendingRequests = computed(() => page.props.auth.pendingRequests || []);
+const activeSessionsCount = computed(() => page.props.auth.activeSessionsCount || 1);
 const currentConversation = computed(() => page.props.conversation || null);
 
 // Keep tab store scoped to the active account (resets immediately on account switch/logout)
@@ -94,6 +95,7 @@ usePolling(() => {
             :report-chats="reportChats"
             :friends="friends"
             :pending-requests="pendingRequests"
+            :active-sessions-count="activeSessionsCount"
         />
 
         <WarningNoticeModal />

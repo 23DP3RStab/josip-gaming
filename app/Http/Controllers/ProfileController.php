@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\SessionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,10 +13,19 @@ use Inertia\Response;
 
 class ProfileController extends Controller
 {
-    public function edit(): Response
+    public function __construct(
+        private readonly SessionService $sessionService
+    ) {}
+
+    public function edit(Request $request): Response
     {
+        $user = $request->user();
+
         return Inertia::render('Profile/Edit', [
             'status' => session('status'),
+            'sessions' => $this->sessionService->getUserSessions($user, $request),
+            'blockedUsers' => $user->getBlockedUsersList(),
+            'sessionDriver' => config('session.driver'),
         ]);
     }
 

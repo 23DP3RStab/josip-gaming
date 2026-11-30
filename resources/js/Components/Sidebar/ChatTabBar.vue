@@ -1,10 +1,14 @@
 <script setup>
-import { Link, router } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import { useTabStore } from '@/Stores/tabStore';
 
 const { t } = useI18n();
+const page = usePage();
 const tabStore = useTabStore();
+
+const isDnd = computed(() => page.props.auth?.user?.status === 'dnd');
 
 const isActiveTab = (id) => route().current('chat.show', { conversation: id });
 
@@ -76,7 +80,10 @@ const handleCloseTab = (id) => {
 
             <span
                 v-if="tab.hasUnread && !isActiveTab(tab.id)"
-                class="w-2 h-2 rounded-full bg-blue-500 shrink-0"
+                :class="[
+                    'w-2 h-2 rounded-full shrink-0',
+                    isDnd ? 'bg-app-muted/60' : 'bg-blue-500',
+                ]"
             />
 
             <button

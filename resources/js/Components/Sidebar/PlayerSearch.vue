@@ -4,12 +4,14 @@ import { router } from '@inertiajs/vue3';
 import axios from 'axios';
 import { useI18n } from 'vue-i18n';
 import { useDebounceFn } from '@/Composables/useDebounce';
+import ConfirmModal from '@/Components/Modals/ConfirmModal.vue';
 
 const { t } = useI18n();
 
 const searchQuery = ref('');
 const searchResults = ref([]);
 const isSearching = ref(false);
+const blockTarget = ref(null);
 
 const fetchPlayers = async (query) => {
     const trimmed = query.trim();
@@ -54,6 +56,22 @@ const sendFriendRequest = (userId) => {
         },
     );
 };
+
+const confirmBlock = () => {
+    if (!blockTarget.value) return;
+    const targetId = blockTarget.value.id;
+    blockTarget.value = null;
+    router.post(
+        route('blocks.store', targetId),
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                searchResults.value = searchResults.value.filter((u) => u.id !== targetId);
+            },
+        },
+    );
+};
 </script>
 
 <template>
@@ -92,18 +110,40 @@ const sendFriendRequest = (userId) => {
                 <div
                     v-for="res in searchResults"
                     :key="res.id"
-                    class="px-3 py-2 flex justify-between items-center hover:bg-app-bg border-b border-app-border last:border-0 transition"
+                    class="px-3 py-2 flex justify-between items-center gap-1.5 hover:bg-app-bg border-b border-app-border last:border-0 transition"
                 >
                     <span class="text-xs font-bold text-app-text truncate">{{ res.name }}</span>
-                    <button
-                        type="button"
-                        class="shrink-0 ml-2 text-[10px] bg-blue-600 px-2.5 py-1 rounded-lg font-bold uppercase text-white hover:bg-blue-500 transition"
-                        @click="sendFriendRequest(res.id)"
-                    >
-                        + {{ t('sidebar.add_short') }}
-                    </button>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button
+                            type="button"
+                            class="text-[10px] bg-blue-600 px-2.5 py-1 rounded-lg font-bold uppercase text-white hover:bg-blue-500 transition"
+                            @click="sendFriendRequest(res.id)"
+                        >
+                            + {{ t('sidebar.add_short') }}
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex items-center justify-center w-6 h-6 rounded-lg text-app-muted hover:bg-red-500/15 hover:text-red-500 transition"
+                            :title="t('blocks.block_user')"
+                            @click="blockTarget = res"
+                        >
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="9" />
+                                <line x1="5.6" y1="5.6" x2="18.4" y2="18.4" />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
+
+        <ConfirmModal
+            :show="Boolean(blockTarget)"
+            :title="t('blocks.confirm_title', { name: blockTarget?.name || '' })"
+            :message="t('blocks.confirm_message')"
+            :confirm-label="t('blocks.block_user')"
+            @close="blockTarget = null"
+            @confirm="confirmBlock"
+        />
     </section>
 </template>

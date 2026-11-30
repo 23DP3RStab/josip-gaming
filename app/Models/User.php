@@ -18,11 +18,27 @@ class User extends Authenticatable
 
     public const ROLE_ADMIN = 'admin';
 
+    public const STATUS_ONLINE = 'online';
+
+    public const STATUS_DND = 'dnd';
+
+    public const STATUS_OFFLINE = 'offline';
+
+    public const STATUSES = [
+        self::STATUS_ONLINE,
+        self::STATUS_DND,
+        self::STATUS_OFFLINE,
+    ];
+
+    public const PRESENCE_TIMEOUT_MINUTES = 2;
+
     protected $fillable = [
         'name',
         'email',
         'password',
         'role',
+        'status',
+        'last_seen_at',
         'banned_until',
         'ban_reason',
         'is_permanently_banned',
@@ -40,10 +56,28 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'last_seen_at' => 'datetime',
             'banned_until' => 'datetime',
             'is_permanently_banned' => 'boolean',
             'muted_until' => 'datetime',
         ];
+    }
+
+    public function effectiveStatus(): string
+    {
+        $preference = $this->status ?: self::STATUS_ONLINE;
+
+        if ($preference === self::STATUS_OFFLINE) {
+            return self::STATUS_OFFLINE;
+        }
+
+        if ($this->last_seen_at === null || $this->last_seen_at->lt(now()->subMinutes(self::PRESENCE_TIMEOUT_MINUTES))) {
+            return self::STATUS_OFFLINE;
+        }
+
+        return in_array($preference, self::STATUSES, true)
+            ? $preference
+            : self::STATUS_ONLINE;
     }
 
     public function isAdmin(): bool
@@ -172,25 +206,121 @@ class User extends Authenticatable
         return $this->hasMany(ModerationAction::class);
     }
 
+    public function blocks(): HasMany
+    {
+        return $this->hasMany(UserBlock::class, 'blocker_id');
+    }
+
+    public function blockedBy(): HasMany
+    {
+        return $this->hasMany(UserBlock::class, 'blocked_id');
+    }
+
+    public function hasBlocked(User|int $other): bool
+    {
+        $otherId = $other instanceof self ? $other->id : $other;
+
+        return UserBlock::query()
+            ->where('blocker_id', $this->id)
+            ->where('blocked_id', $otherId)
+            ->exists();
+    }
+
+    public function isBlockedBy(User|int $other): bool
+    {
+        $otherId = $other instanceof self ? $other->id : $other;
+
+        return UserBlock::query()
+            ->where('blocker_id', $otherId)
+            ->where('blocked_id', $this->id)
+            ->exists();
+    }
+
+    public function hasBlockBetween(User|int $other): bool
+    {
+        $otherId = $other instanceof self ? $other->id : $other;
+
+        return UserBlock::query()
+            ->where(function ($q) use ($otherId) {
+                $q->where('blocker_id', $this->id)->where('blocked_id', $otherId);
+            })
+            ->orWhere(function ($q) use ($otherId) {
+                $q->where('blocker_id', $otherId)->where('blocked_id', $this->id);
+            })
+            ->exists();
+    }
+
     /**
-     * @return Collection<int, array{id: int, name: string}>
+     * All user IDs that this user has blocked or been blocked by.
+     *
+     * @return list<int>
+     */
+    public function blockedRelationUserIds(): array
+    {
+        return UserBlock::query()
+            ->where('blocker_id', $this->id)
+            ->orWhere('blocked_id', $this->id)
+            ->get(['blocker_id', 'blocked_id'])
+            ->flatMap(fn (UserBlock $b) => [$b->blocker_id, $b->blocked_id])
+            ->reject(fn (int $id) => $id === $this->id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return Collection<int, array{id: int, name: string, blocked_at: ?string}>
+     */
+    public function getBlockedUsersList(): Collection
+    {
+        return $this->blocks()
+            ->with('blocked:id,name')
+            ->latest()
+            ->get()
+            ->map(function (UserBlock $block) {
+                if (! $block->blocked) {
+                    return null;
+                }
+
+                return [
+                    'id' => $block->blocked->id,
+                    'name' => $block->blocked->name,
+                    'blocked_at' => $block->created_at?->toIso8601String(),
+                ];
+            })
+            ->filter()
+            ->values();
+    }
+
+    /**
+     * @return Collection<int, array{id: int, name: string, status: string}>
      */
     public function getFriendsList(): Collection
     {
+        $blockedIds = $this->blockedRelationUserIds();
+
         return Friendship::query()
             ->where('status', Friendship::STATUS_ACCEPTED)
             ->where(function ($query) {
                 $query->where('user_id', $this->id)
                     ->orWhere('friend_id', $this->id);
             })
-            ->with(['user:id,name', 'friend:id,name'])
+            ->with(['user:id,name,status,last_seen_at', 'friend:id,name,status,last_seen_at'])
             ->get()
-            ->map(function (Friendship $friendship) {
+            ->map(function (Friendship $friendship) use ($blockedIds) {
                 $friend = $friendship->user_id === $this->id
                     ? $friendship->friend
                     : $friendship->user;
 
-                return $friend ? ['id' => $friend->id, 'name' => $friend->name] : null;
+                if (! $friend || in_array($friend->id, $blockedIds, true)) {
+                    return null;
+                }
+
+                return [
+                    'id' => $friend->id,
+                    'name' => $friend->name,
+                    'status' => $friend->effectiveStatus(),
+                ];
             })
             ->filter()
             ->unique('id')
