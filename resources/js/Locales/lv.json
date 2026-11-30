@@ -31,7 +31,9 @@
         },
         "mic_required": "Mikrofons nepieciešams",
         "add_short": "Pievienot",
-        "message_friend": "Rakstīt"
+        "message_friend": "Rakstīt",
+        "no_open_tabs": "Nav atvērtu čata cilņu",
+        "match_found_toast": "Spēle atrasta! Pievienojas {game}..."
     },
     "dashboard": {
         "title": "Sākums",
@@ -322,14 +324,17 @@
         "already_registered": "Jau ir konts?",
         "no_account": "Nav konta?",
         "welcome_badge": "Nākamās paaudzes spēļu meklēšana",
+        "games_badge": "{count} Spēles Pieejamas",
         "welcome_title": "Atrodi savu nākamo uzvarētāju komandu.",
         "welcome_subtitle": "Labākā komandas meklēšanas platforma sacensību spēlētājiem.",
         "get_started": "Sākt Tagad",
-        "metrics": {
-            "active_matches": "Aktīvas Spēles",
-            "games_supported": "Atbalstītās Spēles",
-            "chat_latency": "Čata Aizture",
-            "fair_play": "Godīgas Spēles Rādītājs"
+        "features": {
+            "matchmaking_title": "Gudra Komandas Meklēšana",
+            "matchmaking_desc": "Filtrē komandas biedrus pēc spēles, ranga, noskaņojuma, valodas, mikrofona un komandas izmēra.",
+            "chat_title": "Tūlītējs Lobija un Grupas Čats",
+            "chat_desc": "Sāc sarunu uzreiz pēc mača atrašanas ar cilnēm, tiešsaistes ziņām un balsošanu par palikšanu.",
+            "fair_play_title": "Draugi un Aktīva Moderācija",
+            "fair_play_desc": "Veido draugu sarakstu, raksti privāti un uzturi godīgu spēli ar pārbaudītiem ziņojumiem."
         }
     }
 }

@@ -2,18 +2,37 @@ import { defineStore } from 'pinia';
 import axios from 'axios';
 import { router } from '@inertiajs/vue3';
 import { useTabStore } from './tabStore';
+import { useToast } from '@/Composables/useToast';
 
 export const useQueueStore = defineStore('queue', {
     state: () => ({
+        ownerUserId: null,
         isInQueue: false,
         startedAtMs: null,
         timeElapsed: 0,
         tickInterval: null,
         pollInterval: null,
         isChecking: false,
+        redirectingLobbyId: null,
     }),
     actions: {
-        syncFromServer(activeQueue) {
+        resetForUser(userId) {
+            if (this.ownerUserId === userId) return;
+            this.stopQueue();
+            this.ownerUserId = userId ?? null;
+            this.redirectingLobbyId = null;
+        },
+        syncFromServer(userId, activeQueue, activeLobby = null) {
+            this.resetForUser(userId);
+
+            if (!userId) return;
+
+            // Detect match formed while this user was actively searching (avoids auth-reload race)
+            if (this.isInQueue && !activeQueue && activeLobby?.id) {
+                this.handleMatchFound(activeLobby.id, activeLobby.game_name);
+                return;
+            }
+
             if (activeQueue) {
                 const serverStart = activeQueue.created_at
                     ? new Date(activeQueue.created_at).getTime()
@@ -31,6 +50,7 @@ export const useQueueStore = defineStore('queue', {
         startQueue(startedAtMs = Date.now()) {
             this.clearTimers();
             this.isInQueue = true;
+            this.redirectingLobbyId = null;
             this.startedAtMs = startedAtMs;
             this.updateElapsed();
 
@@ -42,7 +62,7 @@ export const useQueueStore = defineStore('queue', {
                 if (!document.hidden) {
                     this.checkStatus();
                 }
-            }, 2500);
+            }, 1000);
         },
         updateElapsed() {
             if (!this.startedAtMs) {
@@ -58,16 +78,7 @@ export const useQueueStore = defineStore('queue', {
             try {
                 const { data } = await axios.get(route('queue.status'));
                 if (data.matched && data.lobby_id) {
-                    this.stopQueue();
-
-                    const tabStore = useTabStore();
-                    tabStore.addTab({
-                        id: data.lobby_id,
-                        game_name: data.game_name,
-                        type: 'lobby',
-                    });
-
-                    router.visit(route('chat.show', data.lobby_id));
+                    this.handleMatchFound(data.lobby_id, data.game_name);
                 } else if (!data.in_queue) {
                     this.stopQueue();
                 }
@@ -75,6 +86,26 @@ export const useQueueStore = defineStore('queue', {
                 console.error('Queue status check failed', error);
             } finally {
                 this.isChecking = false;
+            }
+        },
+        handleMatchFound(lobbyId, gameName, toastMessage = null) {
+            if (!lobbyId || this.redirectingLobbyId === lobbyId) return;
+
+            this.redirectingLobbyId = lobbyId;
+            this.stopQueue();
+
+            const tabStore = useTabStore();
+            tabStore.addTab({
+                id: lobbyId,
+                game_name: gameName,
+                type: 'lobby',
+            });
+
+            const { showToast } = useToast();
+            showToast(toastMessage || `Match found! Joining ${gameName || 'lobby'}...`, 'info');
+
+            if (!route().current('chat.show', { conversation: lobbyId })) {
+                router.visit(route('chat.show', lobbyId));
             }
         },
         stopQueue() {

@@ -12,17 +12,17 @@ const changeLanguage = (lang) => {
 </script>
 
 <template>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <section class="bg-app-sidebar p-6 rounded-2xl border border-app-border shadow-xl">
-            <h2 class="text-lg font-bold mb-4 text-app-text">{{ t('settings.theme') }}</h2>
-            <div class="flex space-x-3">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <section class="bg-app-surface p-6 rounded-2xl border border-app-border shadow-sm">
+            <h2 class="text-base font-bold mb-4 text-app-text">{{ t('settings.theme') }}</h2>
+            <div class="inline-flex p-1 rounded-xl bg-app-bg border border-app-border gap-1">
                 <button
                     type="button"
                     :class="[
-                        'px-6 py-2 rounded-lg font-black text-[10px] uppercase transition',
+                        'px-5 py-2 rounded-lg font-bold text-xs uppercase transition',
                         theme === 'light'
-                            ? 'bg-blue-600 text-white shadow-lg'
-                            : 'bg-app-bg text-app-text opacity-60 hover:opacity-100',
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : 'text-app-muted hover:text-app-text',
                     ]"
                     @click="setTheme('light')"
                 >
@@ -31,10 +31,10 @@ const changeLanguage = (lang) => {
                 <button
                     type="button"
                     :class="[
-                        'px-6 py-2 rounded-lg font-black text-[10px] uppercase transition',
+                        'px-5 py-2 rounded-lg font-bold text-xs uppercase transition',
                         theme === 'dark'
-                            ? 'bg-blue-600 text-white shadow-lg'
-                            : 'bg-app-bg text-app-text opacity-60 hover:opacity-100',
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : 'text-app-muted hover:text-app-text',
                     ]"
                     @click="setTheme('dark')"
                 >
@@ -43,32 +43,32 @@ const changeLanguage = (lang) => {
             </div>
         </section>
 
-        <section class="bg-app-sidebar p-6 rounded-2xl border border-app-border shadow-xl">
-            <h2 class="text-lg font-bold mb-4 text-app-text">{{ t('settings.language') }}</h2>
-            <div class="flex space-x-3">
+        <section class="bg-app-surface p-6 rounded-2xl border border-app-border shadow-sm">
+            <h2 class="text-base font-bold mb-4 text-app-text">{{ t('settings.language') }}</h2>
+            <div class="inline-flex p-1 rounded-xl bg-app-bg border border-app-border gap-1">
                 <button
                     type="button"
                     :class="[
-                        'px-6 py-2 rounded-lg font-black text-[10px] uppercase transition',
+                        'px-5 py-2 rounded-lg font-bold text-xs uppercase transition',
                         locale === 'en'
-                            ? 'bg-blue-600 text-white shadow-lg'
-                            : 'bg-app-bg text-app-text opacity-60 hover:opacity-100',
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : 'text-app-muted hover:text-app-text',
                     ]"
                     @click="changeLanguage('en')"
                 >
-                    ENGLISH
+                    English
                 </button>
                 <button
                     type="button"
                     :class="[
-                        'px-6 py-2 rounded-lg font-black text-[10px] uppercase transition',
+                        'px-5 py-2 rounded-lg font-bold text-xs uppercase transition',
                         locale === 'lv'
-                            ? 'bg-blue-600 text-white shadow-lg'
-                            : 'bg-app-bg text-app-text opacity-60 hover:opacity-100',
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : 'text-app-muted hover:text-app-text',
                     ]"
                     @click="changeLanguage('lv')"
                 >
-                    LATVIEŠU
+                    Latviešu
                 </button>
             </div>
         </section>

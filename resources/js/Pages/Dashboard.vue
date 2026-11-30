@@ -4,10 +4,12 @@ import { Head, Link, usePage, router } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { useQueueStore } from '@/Stores/queueStore';
+import { useTabStore } from '@/Stores/tabStore';
 
 const { t } = useI18n();
 const page = usePage();
 const queueStore = useQueueStore();
+const tabStore = useTabStore();
 
 const user = computed(() => page.props.auth.user);
 const gameAccounts = computed(() => page.props.auth.gameAccounts || []);
@@ -15,15 +17,20 @@ const friends = computed(() => page.props.auth.friends || []);
 const conversations = computed(() => page.props.auth.conversations || []);
 const activeLobby = computed(() => page.props.auth.activeLobby || null);
 const activeQueue = computed(() => page.props.auth.activeQueue || null);
+
+const openChat = (conv) => {
+    tabStore.addTab(conv);
+    router.visit(route('chat.show', conv.id));
+};
 </script>
 
 <template>
     <Head :title="t('dashboard.title')" />
 
     <AuthenticatedLayout>
-        <div class="p-8 max-w-5xl mx-auto space-y-8">
-            <header class="space-y-2">
-                <h1 class="text-3xl font-black text-app-text tracking-tight">
+        <div class="p-8 max-w-5xl mx-auto space-y-6">
+            <header class="space-y-1.5">
+                <h1 class="text-2xl sm:text-3xl font-black text-app-text tracking-tight">
                     {{ t('dashboard.welcome_back', { name: user.name }) }}
                 </h1>
                 <p class="text-sm text-app-muted">
@@ -33,30 +40,31 @@ const activeQueue = computed(() => page.props.auth.activeQueue || null);
 
             <section
                 v-if="activeLobby"
-                class="p-6 rounded-2xl bg-indigo-600/10 border border-indigo-500/40 flex flex-wrap gap-4 items-center justify-between shadow-lg"
+                class="p-5 rounded-2xl bg-indigo-600/10 border border-indigo-500/40 flex flex-wrap gap-4 items-center justify-between shadow-sm"
             >
                 <div>
-                    <p class="text-xs font-black uppercase tracking-widest text-indigo-400">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-indigo-400">
                         {{ t('dashboard.active_lobby_title') }}
                     </p>
-                    <p class="text-lg font-bold text-app-text mt-1">
+                    <p class="text-base font-bold text-app-text mt-1">
                         {{ t('dashboard.active_lobby_desc', { game: activeLobby.game_name }) }}
                     </p>
                 </div>
-                <Link
-                    :href="route('chat.show', activeLobby.id)"
-                    class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition"
+                <button
+                    type="button"
+                    class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition shadow-sm"
+                    @click="openChat(activeLobby)"
                 >
                     {{ t('dashboard.open_lobby') }}
-                </Link>
+                </button>
             </section>
 
             <section
                 v-else-if="activeQueue || queueStore.isInQueue"
-                class="p-6 rounded-2xl bg-blue-600/10 border border-blue-500/40 flex flex-wrap gap-4 items-center justify-between shadow-lg"
+                class="p-5 rounded-2xl bg-blue-600/10 border border-blue-500/40 flex flex-wrap gap-4 items-center justify-between shadow-sm"
             >
                 <div>
-                    <p class="text-xs font-black uppercase tracking-widest text-blue-500">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-blue-500">
                         {{ t('dashboard.in_queue_title') }}
                     </p>
                     <p class="text-sm font-medium text-app-text mt-1">
@@ -74,29 +82,29 @@ const activeQueue = computed(() => page.props.auth.activeQueue || null);
             </section>
 
             <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="bg-app-surface p-6 rounded-2xl border border-app-border shadow">
-                    <p class="text-xs font-bold uppercase text-app-muted">
+                <div class="bg-app-surface p-5 rounded-2xl border border-app-border shadow-sm">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-app-muted">
                         {{ t('dashboard.stats.game_accounts') }}
                     </p>
-                    <p class="text-3xl font-black text-blue-500 mt-2">{{ gameAccounts.length }}</p>
+                    <p class="text-3xl font-black text-blue-500 mt-1.5">{{ gameAccounts.length }}</p>
                 </div>
-                <div class="bg-app-surface p-6 rounded-2xl border border-app-border shadow">
-                    <p class="text-xs font-bold uppercase text-app-muted">
+                <div class="bg-app-surface p-5 rounded-2xl border border-app-border shadow-sm">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-app-muted">
                         {{ t('dashboard.stats.friends') }}
                     </p>
-                    <p class="text-3xl font-black text-emerald-500 mt-2">{{ friends.length }}</p>
+                    <p class="text-3xl font-black text-emerald-500 mt-1.5">{{ friends.length }}</p>
                 </div>
-                <div class="bg-app-surface p-6 rounded-2xl border border-app-border shadow">
-                    <p class="text-xs font-bold uppercase text-app-muted">
+                <div class="bg-app-surface p-5 rounded-2xl border border-app-border shadow-sm">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-app-muted">
                         {{ t('dashboard.stats.conversations') }}
                     </p>
-                    <p class="text-3xl font-black text-indigo-500 mt-2">{{ conversations.length }}</p>
+                    <p class="text-3xl font-black text-indigo-400 mt-1.5">{{ conversations.length }}</p>
                 </div>
             </section>
 
-            <section class="bg-app-surface p-6 rounded-2xl border border-app-border shadow space-y-4">
+            <section class="bg-app-surface p-6 rounded-2xl border border-app-border shadow-sm space-y-4">
                 <div class="flex items-center justify-between">
-                    <h2 class="text-lg font-bold text-app-text">{{ t('dashboard.identities_title') }}</h2>
+                    <h2 class="text-base font-bold text-app-text">{{ t('dashboard.identities_title') }}</h2>
                     <Link
                         :href="route('profile.edit')"
                         class="text-xs font-bold uppercase text-blue-500 hover:underline"
@@ -115,40 +123,42 @@ const activeQueue = computed(() => page.props.auth.activeQueue || null);
                     </Link>
                 </div>
 
-                <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                     <div
                         v-for="acc in gameAccounts"
                         :key="acc.id"
                         class="p-4 bg-app-bg rounded-xl border border-app-border"
                     >
-                        <p class="text-[10px] text-blue-500 font-black uppercase">{{ acc.game?.name }}</p>
-                        <p class="text-base font-bold text-app-text mt-0.5">{{ acc.in_game_name }}</p>
-                        <p class="text-xs text-app-muted mt-1">
+                        <p class="text-[10px] text-blue-500 font-black uppercase tracking-wider">
+                            {{ acc.game?.name }}
+                        </p>
+                        <p class="text-base font-bold text-app-text mt-0.5 truncate">{{ acc.in_game_name }}</p>
+                        <p class="text-xs text-app-muted mt-0.5">
                             {{ t('common.rank_label') }} {{ acc.rank?.name }}
                         </p>
                     </div>
                 </div>
             </section>
 
-            <section v-if="conversations.length > 0" class="bg-app-surface p-6 rounded-2xl border border-app-border shadow space-y-4">
-                <h2 class="text-lg font-bold text-app-text">{{ t('dashboard.recent_chats_title') }}</h2>
+            <section v-if="conversations.length > 0" class="bg-app-surface p-6 rounded-2xl border border-app-border shadow-sm space-y-4">
+                <h2 class="text-base font-bold text-app-text">{{ t('dashboard.recent_chats_title') }}</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
                         v-for="conv in conversations.slice(0, 4)"
                         :key="conv.id"
                         type="button"
                         class="p-4 rounded-xl bg-app-bg border border-app-border hover:border-blue-500/50 text-left flex items-center justify-between transition"
-                        @click="router.visit(route('chat.show', conv.id))"
+                        @click="openChat(conv)"
                     >
-                        <div>
-                            <p class="text-sm font-bold text-app-text">
+                        <div class="min-w-0">
+                            <p class="text-sm font-bold text-app-text truncate">
                                 {{ conv.game_name || t('chat.group_chat') }}
                             </p>
                             <p class="text-[10px] uppercase font-bold text-app-muted mt-0.5">{{ conv.type }}</p>
                         </div>
                         <span
                             v-if="conv.has_unread"
-                            class="w-2.5 h-2.5 bg-blue-500 rounded-full animate-pulse"
+                            class="w-2.5 h-2.5 shrink-0 bg-blue-500 rounded-full animate-pulse"
                         />
                     </button>
                 </div>

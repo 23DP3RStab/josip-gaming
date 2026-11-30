@@ -3,9 +3,13 @@ import { computed, ref, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import { useQueueStore } from '@/Stores/queueStore';
+import { useTabStore } from '@/Stores/tabStore';
+import { useToast } from '@/Composables/useToast';
 
 const { t } = useI18n();
 const queueStore = useQueueStore();
+const tabStore = useTabStore();
+const { showToast } = useToast();
 
 const props = defineProps({
     user: { type: Object, required: true },
@@ -34,9 +38,23 @@ const queueForm = ref({
 watch(
     () => props.gameAccounts,
     (accounts) => {
-        if (!queueForm.value.game_account_id && accounts.length > 0) {
-            queueForm.value.game_account_id = accounts[0].id;
+        const hasSelected = accounts.some((acc) => acc.id === queueForm.value.game_account_id);
+        if (!hasSelected) {
+            queueForm.value.game_account_id = accounts[0]?.id ?? '';
         }
+    },
+    { immediate: true },
+);
+
+watch(
+    () => props.activeQueue,
+    (queue) => {
+        if (!queue) return;
+        queueForm.value.game_account_id = queue.game_account_id;
+        queueForm.value.mood = queue.mood;
+        queueForm.value.mic_required = Boolean(queue.mic_required);
+        queueForm.value.language = queue.language;
+        queueForm.value.lobby_size = queue.lobby_size;
     },
     { immediate: true },
 );
@@ -60,9 +78,15 @@ const canStartQueue = computed(
     () => Boolean(props.activeLobby) || queueStore.isInQueue || Boolean(queueForm.value.game_account_id),
 );
 
+const openActiveLobby = () => {
+    if (!props.activeLobby) return;
+    tabStore.addTab(props.activeLobby);
+    router.visit(route('chat.show', props.activeLobby.id));
+};
+
 const toggleQueue = () => {
     if (props.activeLobby) {
-        router.visit(route('chat.show', props.activeLobby.id));
+        openActiveLobby();
         return;
     }
 
@@ -83,7 +107,17 @@ const toggleQueue = () => {
     router.post(route('queue.join'), queueForm.value, {
         preserveScroll: true,
         onSuccess: (page) => {
-            if (!page.props.auth?.activeLobby) {
+            const matchedLobby = page.props.conversation?.type === 'lobby'
+                ? page.props.conversation
+                : page.props.auth?.activeLobby;
+
+            if (matchedLobby) {
+                tabStore.addTab(matchedLobby);
+                showToast(
+                    t('sidebar.match_found_toast', { game: matchedLobby.game_name || 'Lobby' }),
+                    'info',
+                );
+            } else {
                 queueStore.startQueue();
             }
         },
@@ -92,120 +126,228 @@ const toggleQueue = () => {
 </script>
 
 <template>
-    <aside class="w-64 shrink-0 bg-app-sidebar border-r border-app-border flex flex-col p-4 shadow-xl">
-        <Link :href="route('dashboard')" class="mb-6 flex items-center space-x-2 hover:opacity-80 transition">
-            <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center font-bold text-white shadow-lg">
+    <aside class="w-64 shrink-0 bg-app-sidebar border-r border-app-border flex flex-col p-4">
+        <Link :href="route('dashboard')" class="mb-5 flex items-center gap-2.5 group">
+            <div class="w-9 h-9 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center font-black text-sm text-white shadow-lg shadow-blue-600/20 group-hover:scale-105 transition">
                 JG
             </div>
-            <span class="text-xl font-black tracking-tight uppercase text-app-text">Josip Gaming</span>
-        </Link>
-
-        <Link
-            v-if="user.role === 'admin'"
-            :href="route('admin.dashboard')"
-            class="w-full mb-4 p-2 block text-center rounded-lg border border-blue-500/30 bg-blue-500/10 text-blue-500 text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 hover:text-white transition"
-        >
-            {{ t('sidebar.admin') }}
-        </Link>
-
-        <div class="flex-1 space-y-5 overflow-y-auto no-scrollbar pr-1">
-            <button
-                type="button"
-                :disabled="!canStartQueue"
-                :class="[
-                    'w-full py-4 rounded-xl font-black text-xs transition-all shadow-lg uppercase disabled:opacity-50 disabled:cursor-not-allowed',
-                    activeLobby
-                        ? 'bg-indigo-600 border-2 border-indigo-400 text-white'
-                        : queueStore.isInQueue
-                          ? 'bg-red-500 animate-pulse text-white'
-                          : 'bg-blue-600 hover:bg-blue-700 text-white',
-                ]"
-                @click="toggleQueue"
-            >
-                <span v-if="activeLobby">{{ t('sidebar.in_lobby') }}</span>
-                <span v-else-if="queueStore.isInQueue">
-                    {{ t('sidebar.searching') }} {{ queueStore.formatTime(queueStore.timeElapsed) }}
+            <div class="leading-tight">
+                <span class="block text-sm font-black tracking-tight uppercase text-app-text">
+                    Josip Gaming
                 </span>
-                <span v-else>{{ t('sidebar.matchmaking') }}</span>
-            </button>
+                <span class="block text-[10px] font-semibold text-app-muted">
+                    Squad Matchmaking
+                </span>
+            </div>
+        </Link>
 
-            <div v-if="!activeLobby" class="space-y-4 p-3 bg-app-bg/50 rounded-lg border border-app-border">
-                <p class="text-[10px] text-app-muted uppercase font-bold tracking-widest">
-                    {{ t('sidebar.filters') }}
+        <nav class="space-y-1 mb-5">
+            <Link
+                :href="route('dashboard')"
+                :class="[
+                    'flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition',
+                    route().current('dashboard')
+                        ? 'bg-blue-600/15 text-blue-500 border border-blue-500/25'
+                        : 'text-app-muted hover:text-app-text hover:bg-app-surface border border-transparent',
+                ]"
+            >
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="7" height="9" rx="1" />
+                    <rect x="14" y="3" width="7" height="5" rx="1" />
+                    <rect x="14" y="12" width="7" height="9" rx="1" />
+                    <rect x="3" y="16" width="7" height="5" rx="1" />
+                </svg>
+                <span>{{ t('dashboard.title') }}</span>
+            </Link>
+
+            <Link
+                :href="route('profile.edit')"
+                :class="[
+                    'flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition',
+                    route().current('profile.edit')
+                        ? 'bg-blue-600/15 text-blue-500 border border-blue-500/25'
+                        : 'text-app-muted hover:text-app-text hover:bg-app-surface border border-transparent',
+                ]"
+            >
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+                </svg>
+                <span>{{ t('settings.title') }}</span>
+            </Link>
+
+            <Link
+                v-if="user.role === 'admin'"
+                :href="route('admin.dashboard')"
+                :class="[
+                    'flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition',
+                    route().current('admin.*')
+                        ? 'bg-blue-600/15 text-blue-500 border border-blue-500/25'
+                        : 'text-app-muted hover:text-app-text hover:bg-app-surface border border-transparent',
+                ]"
+            >
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+                <span>{{ t('sidebar.admin') }}</span>
+            </Link>
+        </nav>
+
+        <div class="flex-1 space-y-4 overflow-y-auto no-scrollbar">
+            <!-- Active Lobby Banner -->
+            <div
+                v-if="activeLobby"
+                class="p-4 rounded-2xl bg-indigo-600/10 border border-indigo-500/40 space-y-3"
+            >
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
+                    <span class="text-[10px] font-black uppercase tracking-widest text-indigo-400">
+                        {{ t('sidebar.active_match') }}
+                    </span>
+                </div>
+                <p class="text-sm font-black text-app-text truncate">
+                    {{ activeLobby.game_name }}
                 </p>
+                <button
+                    type="button"
+                    class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-indigo-600/20 transition"
+                    @click="openActiveLobby"
+                >
+                    {{ t('sidebar.in_lobby') }}
+                </button>
+            </div>
 
-                <div v-if="gameAccounts.length === 0" class="text-xs text-app-muted space-y-2">
-                    <p>{{ t('sidebar.no_accounts_hint') }}</p>
+            <!-- Searching Queue Panel -->
+            <div
+                v-else-if="queueStore.isInQueue"
+                class="p-4 rounded-2xl bg-app-surface border border-blue-500/40 space-y-3 shadow-sm"
+            >
+                <div class="flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-blue-500">
+                        <span class="w-2 h-2 rounded-full bg-blue-500 animate-ping" />
+                        {{ t('sidebar.searching') }}
+                    </span>
+                    <span class="font-mono text-sm font-black text-app-text">
+                        {{ queueStore.formatTime(queueStore.timeElapsed) }}
+                    </span>
+                </div>
+
+                <div v-if="selectedAccount || activeQueue" class="p-2.5 rounded-xl bg-app-bg border border-app-border text-xs space-y-0.5">
+                    <p class="font-bold text-app-text truncate">
+                        {{ activeQueue?.game_name || selectedAccount?.game?.name }}
+                    </p>
+                    <p class="text-[11px] text-app-muted">
+                        {{ activeQueue?.rank_name || selectedAccount?.rank?.name }} ·
+                        {{ t(`sidebar.lobby_sizes.${queueForm.lobby_size}`) }}
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs uppercase tracking-wider transition shadow-lg shadow-red-600/20"
+                    @click="toggleQueue"
+                >
+                    {{ t('sidebar.cancel_search') }}
+                </button>
+            </div>
+
+            <!-- Matchmaking Setup Card -->
+            <div v-else class="p-4 rounded-2xl bg-app-surface border border-app-border space-y-4 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <p class="text-[10px] text-app-muted uppercase font-black tracking-widest">
+                        {{ t('sidebar.filters') }}
+                    </p>
+                </div>
+
+                <div v-if="gameAccounts.length === 0" class="text-xs text-app-muted space-y-2.5">
+                    <p class="leading-relaxed">{{ t('sidebar.no_accounts_hint') }}</p>
                     <Link
                         :href="route('profile.edit')"
-                        class="inline-block text-blue-500 font-bold hover:underline"
+                        class="inline-flex items-center gap-1 text-blue-500 font-bold hover:underline"
                     >
-                        {{ t('dashboard.add_identity_cta') }} →
+                        <span>{{ t('dashboard.add_identity_cta') }}</span>
+                        <span>→</span>
                     </Link>
                 </div>
 
                 <template v-else>
-                    <div>
-                        <label class="text-[10px] text-app-muted ml-1 uppercase">{{ t('sidebar.account') }}</label>
-                        <select
-                            v-model="queueForm.game_account_id"
-                            :disabled="queueStore.isInQueue"
-                            class="w-full bg-app-sidebar border border-app-border rounded text-xs mt-1 text-app-text disabled:opacity-60"
-                        >
-                            <option value="" disabled>{{ t('sidebar.select_profile') }}</option>
-                            <option v-for="acc in gameAccounts" :key="acc.id" :value="acc.id">
-                                {{ acc.game?.name }} ({{ acc.rank?.name }})
-                            </option>
-                        </select>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-[10px] font-bold text-app-muted uppercase mb-1">
+                                {{ t('sidebar.account') }}
+                            </label>
+                            <select
+                                v-model="queueForm.game_account_id"
+                                class="w-full bg-app-bg border border-app-border rounded-lg text-xs text-app-text focus:border-blue-500 focus:ring-blue-500"
+                            >
+                                <option value="" disabled>{{ t('sidebar.select_profile') }}</option>
+                                <option v-for="acc in gameAccounts" :key="acc.id" :value="acc.id">
+                                    {{ acc.game?.name }} ({{ acc.rank?.name }})
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-app-muted uppercase mb-1">
+                                    {{ t('sidebar.mood') }}
+                                </label>
+                                <select
+                                    v-model="queueForm.mood"
+                                    class="w-full bg-app-bg border border-app-border rounded-lg text-xs text-app-text focus:border-blue-500 focus:ring-blue-500"
+                                >
+                                    <option value="casual">{{ t('sidebar.casual') }}</option>
+                                    <option value="competitive">{{ t('sidebar.competitive') }}</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] font-bold text-app-muted uppercase mb-1">
+                                    {{ t('sidebar.language') }}
+                                </label>
+                                <select
+                                    v-model="queueForm.language"
+                                    class="w-full bg-app-bg border border-app-border rounded-lg text-xs text-app-text focus:border-blue-500 focus:ring-blue-500"
+                                >
+                                    <option v-for="lang in languages" :key="lang.code" :value="lang.code">
+                                        {{ lang.name }}
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-bold text-app-muted uppercase mb-1">
+                                {{ t('sidebar.lobby_size') }}
+                            </label>
+                            <select
+                                v-model.number="queueForm.lobby_size"
+                                class="w-full bg-app-bg border border-app-border rounded-lg text-xs text-app-text focus:border-blue-500 focus:ring-blue-500"
+                            >
+                                <option v-for="size in availableLobbySizes" :key="size" :value="size">
+                                    {{ t(`sidebar.lobby_sizes.${size}`) }}
+                                </option>
+                            </select>
+                        </div>
+
+                        <label class="flex items-center justify-between pt-1 cursor-pointer select-none">
+                            <span class="text-xs font-medium text-app-muted">{{ t('sidebar.mic_required') }}</span>
+                            <input
+                                v-model="queueForm.mic_required"
+                                type="checkbox"
+                                class="rounded bg-app-bg border-app-border text-blue-600 focus:ring-blue-500"
+                            />
+                        </label>
                     </div>
 
-                    <div>
-                        <label class="text-[10px] text-app-muted ml-1 uppercase">{{ t('sidebar.mood') }}</label>
-                        <select
-                            v-model="queueForm.mood"
-                            :disabled="queueStore.isInQueue"
-                            class="w-full bg-app-sidebar border border-app-border rounded text-xs mt-1 text-app-text disabled:opacity-60"
-                        >
-                            <option value="casual">{{ t('sidebar.casual') }}</option>
-                            <option value="competitive">{{ t('sidebar.competitive') }}</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="text-[10px] text-app-muted ml-1 uppercase">{{ t('sidebar.language') }}</label>
-                        <select
-                            v-model="queueForm.language"
-                            :disabled="queueStore.isInQueue"
-                            class="w-full bg-app-sidebar border border-app-border rounded text-xs mt-1 text-app-text disabled:opacity-60"
-                        >
-                            <option v-for="lang in languages" :key="lang.code" :value="lang.code">
-                                {{ lang.name }}
-                            </option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="text-[10px] text-app-muted ml-1 uppercase">{{ t('sidebar.lobby_size') }}</label>
-                        <select
-                            v-model.number="queueForm.lobby_size"
-                            :disabled="queueStore.isInQueue"
-                            class="w-full bg-app-sidebar border border-app-border rounded text-xs mt-1 text-app-text disabled:opacity-60"
-                        >
-                            <option v-for="size in availableLobbySizes" :key="size" :value="size">
-                                {{ t(`sidebar.lobby_sizes.${size}`) }}
-                            </option>
-                        </select>
-                    </div>
-
-                    <label class="flex items-center justify-between px-1 cursor-pointer">
-                        <span class="text-xs text-app-muted">{{ t('sidebar.mic_required') }}</span>
-                        <input
-                            v-model="queueForm.mic_required"
-                            type="checkbox"
-                            :disabled="queueStore.isInQueue"
-                            class="rounded bg-app-sidebar border-app-border text-blue-600 focus:ring-0"
-                        />
-                    </label>
+                    <button
+                        type="button"
+                        :disabled="!canStartQueue"
+                        class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-blue-600/20 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                        @click="toggleQueue"
+                    >
+                        {{ t('sidebar.matchmaking') }}
+                    </button>
                 </template>
             </div>
         </div>

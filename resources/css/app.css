@@ -17,21 +17,21 @@
 }
 
 :root {
-    --bg-primary: #030712;
+    --bg-primary: #080c14;
     --bg-secondary: #111827;
-    --bg-sidebar: #1f2937;
-    --text-main: #f9fafb;
-    --text-muted: #9ca3af;
-    --border-main: #374151;
+    --bg-sidebar: #0d1320;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --border-main: #1e293b;
 }
 
 [data-theme='light'] {
-    --bg-primary: #f3f4f6;
+    --bg-primary: #f1f5f9;
     --bg-secondary: #ffffff;
-    --bg-sidebar: #e5e7eb;
-    --text-main: #111827;
-    --text-muted: #4b5563;
-    --border-main: #d1d5db;
+    --bg-sidebar: #f8fafc;
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+    --border-main: #e2e8f0;
 }
 
 @layer base {
@@ -51,10 +51,15 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar {
-    width: 4px;
+    width: 5px;
+    height: 5px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
     background: var(--border-main);
     border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
 }

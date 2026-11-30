@@ -32,65 +32,65 @@ const submit = () =>
     <GuestLayout :title="t('auth.register')">
         <form class="space-y-4" @submit.prevent="submit">
             <div>
-                <label class="text-[10px] text-app-muted uppercase font-black ml-1">
+                <label class="block text-xs font-semibold text-app-muted mb-1">
                     {{ t('auth.name') }}
                 </label>
                 <input
                     v-model="form.name"
                     type="text"
-                    class="w-full bg-app-bg border border-app-border rounded-xl mt-1 text-app-text text-sm"
+                    class="w-full bg-app-bg border border-app-border rounded-xl text-app-text text-sm focus:border-blue-500 focus:ring-blue-500"
                     required
                     autofocus
                     autocomplete="name"
                 />
-                <p v-if="form.errors.name" class="text-red-500 text-[11px] font-bold mt-1">
+                <p v-if="form.errors.name" class="text-red-500 text-xs font-medium mt-1">
                     {{ form.errors.name }}
                 </p>
             </div>
 
             <div>
-                <label class="text-[10px] text-app-muted uppercase font-black ml-1">
+                <label class="block text-xs font-semibold text-app-muted mb-1">
                     {{ t('auth.email') }}
                 </label>
                 <input
                     v-model="form.email"
                     type="email"
-                    class="w-full bg-app-bg border border-app-border rounded-xl mt-1 text-app-text text-sm"
+                    class="w-full bg-app-bg border border-app-border rounded-xl text-app-text text-sm focus:border-blue-500 focus:ring-blue-500"
                     required
                     autocomplete="username"
                 />
-                <p v-if="form.errors.email" class="text-red-500 text-[11px] font-bold mt-1">
+                <p v-if="form.errors.email" class="text-red-500 text-xs font-medium mt-1">
                     {{ form.errors.email }}
                 </p>
             </div>
 
             <div>
-                <label class="text-[10px] text-app-muted uppercase font-black ml-1">
+                <label class="block text-xs font-semibold text-app-muted mb-1">
                     {{ t('auth.password') }}
                 </label>
                 <input
                     v-model="form.password"
                     type="password"
-                    class="w-full bg-app-bg border border-app-border rounded-xl mt-1 text-app-text text-sm"
+                    class="w-full bg-app-bg border border-app-border rounded-xl text-app-text text-sm focus:border-blue-500 focus:ring-blue-500"
                     required
                     autocomplete="new-password"
                 />
 
-                <div class="mt-3 space-y-1 px-1">
+                <div class="mt-2.5 grid grid-cols-1 gap-1 px-1">
                     <div
                         v-for="(req, index) in requirements"
                         :key="index"
-                        class="flex items-center space-x-2"
+                        class="flex items-center gap-2"
                     >
-                        <div
+                        <span
                             :class="[
                                 'w-1.5 h-1.5 rounded-full transition-colors',
-                                req.met ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]' : 'bg-app-border',
+                                req.met ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.7)]' : 'bg-app-border',
                             ]"
                         />
                         <span
                             :class="[
-                                'text-[10px] font-bold uppercase transition-colors',
+                                'text-[11px] font-medium transition-colors',
                                 req.met ? 'text-app-text' : 'text-app-muted',
                             ]"
                         >
@@ -99,19 +99,19 @@ const submit = () =>
                     </div>
                 </div>
 
-                <p v-if="form.errors.password" class="text-red-500 text-[11px] font-bold mt-2">
+                <p v-if="form.errors.password" class="text-red-500 text-xs font-medium mt-1.5">
                     {{ form.errors.password }}
                 </p>
             </div>
 
             <div>
-                <label class="text-[10px] text-app-muted uppercase font-black ml-1">
+                <label class="block text-xs font-semibold text-app-muted mb-1">
                     {{ t('auth.confirm_password') }}
                 </label>
                 <input
                     v-model="form.password_confirmation"
                     type="password"
-                    class="w-full bg-app-bg border border-app-border rounded-xl mt-1 text-app-text text-sm"
+                    class="w-full bg-app-bg border border-app-border rounded-xl text-app-text text-sm focus:border-blue-500 focus:ring-blue-500"
                     required
                     autocomplete="new-password"
                 />
@@ -120,19 +120,17 @@ const submit = () =>
             <button
                 type="submit"
                 :disabled="form.processing"
-                class="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black uppercase text-sm tracking-widest transition shadow-lg mt-4 disabled:opacity-50"
+                class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold uppercase text-xs tracking-wider transition shadow-lg shadow-blue-600/20 mt-2 disabled:opacity-50"
             >
                 {{ t('auth.register') }}
             </button>
         </form>
 
-        <div class="mt-8 pt-6 border-t border-app-border text-center">
-            <p class="text-xs text-app-muted font-bold uppercase">
-                {{ t('auth.already_registered') }}
-            </p>
+        <div class="mt-6 pt-5 border-t border-app-border text-center text-xs text-app-muted">
+            <span>{{ t('auth.already_registered') }}</span>
             <Link
                 :href="route('login')"
-                class="text-blue-500 font-black uppercase text-xs hover:underline mt-1 inline-block"
+                class="ml-1.5 text-blue-500 font-bold hover:underline"
             >
                 {{ t('auth.login') }}
             </Link>

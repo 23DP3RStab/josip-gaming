@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, watch } from 'vue';
+import { computed, watch } from 'vue';
 import { usePage, router } from '@inertiajs/vue3';
 import { useQueueStore } from '@/Stores/queueStore';
 import { useTabStore } from '@/Stores/tabStore';
@@ -22,26 +22,44 @@ const activeLobby = computed(() => page.props.auth.activeLobby || null);
 const activeQueue = computed(() => page.props.auth.activeQueue || null);
 const friends = computed(() => page.props.auth.friends || []);
 const pendingRequests = computed(() => page.props.auth.pendingRequests || []);
+const currentConversation = computed(() => page.props.conversation || null);
 
-const syncCurrentTab = () => {
-    const currentConv = page.props.conversation;
-    if (currentConv) {
-        tabStore.addTab(currentConv);
-    }
-};
-
+// Keep tab store scoped to the active account (resets immediately on account switch/logout)
 watch(
-    activeQueue,
-    (queue) => {
-        queueStore.syncFromServer(queue);
+    () => user.value?.id ?? null,
+    (userId) => {
+        tabStore.initForUser(userId);
+        queueStore.resetForUser(userId);
     },
     { immediate: true },
 );
 
-watch(() => page.url, syncCurrentTab);
-onMounted(syncCurrentTab);
+// Sync queue state and catch match-found transitions reliably
+watch(
+    [() => user.value?.id ?? null, activeQueue, activeLobby],
+    ([userId, queue, lobby]) => {
+        queueStore.syncFromServer(userId, queue, lobby);
+    },
+    { immediate: true },
+);
+
+// Ensure current conversation tab is open and stale/deleted tabs are pruned
+watch(
+    [conversations, reportChats, currentConversation],
+    ([convs, reports, current]) => {
+        if (!user.value?.id) return;
+        tabStore.initForUser(user.value.id);
+        if (current) {
+            tabStore.addTab(current);
+            tabStore.clearUnread(current.id);
+        }
+        tabStore.reconcileWithServer(convs, reports, current);
+    },
+    { immediate: true },
+);
 
 usePolling(() => {
+    if (!user.value?.id) return;
     return new Promise((resolve) => {
         router.reload({
             only: ['auth'],

@@ -25,48 +25,48 @@ const submit = () => form.post(route('login'), { onFinish: () => form.reset('pas
             {{ status }}
         </div>
 
-        <form class="space-y-5" @submit.prevent="submit">
+        <form class="space-y-4" @submit.prevent="submit">
             <div>
-                <label class="text-[10px] text-app-muted uppercase font-black ml-1">
+                <label class="block text-xs font-semibold text-app-muted mb-1">
                     {{ t('auth.email') }}
                 </label>
                 <input
                     v-model="form.email"
                     type="email"
-                    class="w-full bg-app-bg border border-app-border rounded-xl mt-1 text-app-text text-sm"
+                    class="w-full bg-app-bg border border-app-border rounded-xl text-app-text text-sm focus:border-blue-500 focus:ring-blue-500"
                     required
                     autofocus
                     autocomplete="username"
                 />
-                <p v-if="form.errors.email" class="text-red-500 text-[11px] font-bold mt-1">
+                <p v-if="form.errors.email" class="text-red-500 text-xs font-medium mt-1">
                     {{ form.errors.email }}
                 </p>
             </div>
 
             <div>
-                <label class="text-[10px] text-app-muted uppercase font-black ml-1">
+                <label class="block text-xs font-semibold text-app-muted mb-1">
                     {{ t('auth.password') }}
                 </label>
                 <input
                     v-model="form.password"
                     type="password"
-                    class="w-full bg-app-bg border border-app-border rounded-xl mt-1 text-app-text text-sm"
+                    class="w-full bg-app-bg border border-app-border rounded-xl text-app-text text-sm focus:border-blue-500 focus:ring-blue-500"
                     required
                     autocomplete="current-password"
                 />
-                <p v-if="form.errors.password" class="text-red-500 text-[11px] font-bold mt-1">
+                <p v-if="form.errors.password" class="text-red-500 text-xs font-medium mt-1">
                     {{ form.errors.password }}
                 </p>
             </div>
 
-            <div class="flex items-center justify-between">
-                <label class="flex items-center cursor-pointer">
+            <div class="flex items-center justify-between pt-1">
+                <label class="flex items-center cursor-pointer select-none">
                     <input
                         v-model="form.remember"
                         type="checkbox"
-                        class="rounded bg-app-bg border-app-border text-blue-600 focus:ring-0"
+                        class="rounded bg-app-bg border-app-border text-blue-600 focus:ring-blue-500"
                     />
-                    <span class="ml-2 text-xs text-app-muted font-bold uppercase tracking-wider">
+                    <span class="ml-2 text-xs text-app-muted font-medium">
                         {{ t('auth.stay_logged_in') }}
                     </span>
                 </label>
@@ -74,7 +74,7 @@ const submit = () => form.post(route('login'), { onFinish: () => form.reset('pas
                 <Link
                     v-if="canResetPassword"
                     :href="route('password.request')"
-                    class="text-xs text-blue-500 hover:underline font-bold"
+                    class="text-xs text-blue-500 hover:underline font-semibold"
                 >
                     {{ t('auth.forgot_password') }}
                 </Link>
@@ -83,17 +83,17 @@ const submit = () => form.post(route('login'), { onFinish: () => form.reset('pas
             <button
                 type="submit"
                 :disabled="form.processing"
-                class="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black uppercase text-sm tracking-widest transition shadow-lg disabled:opacity-50"
+                class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold uppercase text-xs tracking-wider transition shadow-lg shadow-blue-600/20 disabled:opacity-50 mt-2"
             >
                 {{ t('auth.login') }}
             </button>
         </form>
 
-        <div class="mt-8 pt-6 border-t border-app-border text-center">
-            <p class="text-xs text-app-muted font-bold uppercase">{{ t('auth.no_account') }}</p>
+        <div class="mt-6 pt-5 border-t border-app-border text-center text-xs text-app-muted">
+            <span>{{ t('auth.no_account') }}</span>
             <Link
                 :href="route('register')"
-                class="text-blue-500 font-black uppercase text-xs hover:underline mt-1 inline-block"
+                class="ml-1.5 text-blue-500 font-bold hover:underline"
             >
                 {{ t('auth.register') }}
             </Link>

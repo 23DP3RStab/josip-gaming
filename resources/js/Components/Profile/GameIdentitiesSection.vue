@@ -73,56 +73,68 @@ const confirmDelete = () => {
 </script>
 
 <template>
-    <section class="bg-app-sidebar p-6 rounded-2xl border border-app-border shadow-xl">
-        <h2 class="text-lg font-bold mb-6 text-app-text">{{ t('settings.identities') }}</h2>
+    <section class="bg-app-surface p-6 rounded-2xl border border-app-border shadow-sm">
+        <h2 class="text-base font-bold mb-5 text-app-text">{{ t('settings.identities') }}</h2>
 
         <p v-if="gameAccounts.length === 0" class="text-sm text-app-muted italic mb-6">
             {{ t('settings.no_accounts') }}
         </p>
 
-        <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+        <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
             <div
                 v-for="acc in gameAccounts"
                 :key="acc.id"
-                class="p-4 bg-app-bg rounded-xl border border-app-border relative group"
+                class="p-4 bg-app-bg rounded-xl border border-app-border relative"
             >
-                <div v-if="editingId !== acc.id">
-                    <p class="text-[10px] text-blue-500 font-black uppercase">{{ acc.game?.name }}</p>
-                    <p class="text-lg font-bold text-app-text">{{ acc.in_game_name }}</p>
-                    <p class="text-xs text-app-muted">
-                        {{ t('common.rank_label') }} {{ acc.rank?.name }}
-                    </p>
-                    <div class="absolute top-3 right-3 flex space-x-2 opacity-0 group-hover:opacity-100 transition">
+                <div v-if="editingId !== acc.id" class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-[10px] text-blue-500 font-black uppercase tracking-wider">
+                            {{ acc.game?.name }}
+                        </p>
+                        <p class="text-base font-bold text-app-text mt-0.5 truncate">{{ acc.in_game_name }}</p>
+                        <p class="text-xs text-app-muted mt-0.5">
+                            {{ t('common.rank_label') }} {{ acc.rank?.name }}
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0">
                         <button
                             type="button"
-                            class="text-xs text-app-muted hover:text-app-text"
+                            class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-app-muted hover:bg-app-surface hover:text-app-text transition"
+                            :title="t('common.edit')"
                             @click="startEdit(acc)"
                         >
-                            {{ t('common.edit') }}
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                            </svg>
                         </button>
                         <button
                             type="button"
-                            class="text-xs text-red-500 hover:text-red-400"
+                            class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-app-muted hover:bg-red-500/15 hover:text-red-500 transition"
+                            :title="t('common.delete')"
                             @click="deleteTargetId = acc.id"
                         >
-                            {{ t('common.delete') }}
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="3 6 5 6 21 6" />
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            </svg>
                         </button>
                     </div>
                 </div>
 
-                <form v-else class="space-y-2" @submit.prevent="submitUpdate">
+                <form v-else class="space-y-2.5" @submit.prevent="submitUpdate">
                     <input
                         v-model="editForm.in_game_name"
                         type="text"
                         required
-                        class="w-full bg-app-sidebar border border-app-border rounded text-xs text-app-text"
+                        class="w-full bg-app-surface border border-app-border rounded-lg text-xs text-app-text"
                     />
                     <InputError :message="editForm.errors.in_game_name" />
 
                     <select
                         v-model="editForm.rank_id"
                         required
-                        class="w-full bg-app-sidebar border border-app-border rounded text-xs text-app-text"
+                        class="w-full bg-app-surface border border-app-border rounded-lg text-xs text-app-text"
                     >
                         <option
                             v-for="rank in acc.game?.ranks || []"
@@ -134,17 +146,17 @@ const confirmDelete = () => {
                     </select>
                     <InputError :message="editForm.errors.rank_id" />
 
-                    <div class="flex space-x-3 pt-1">
+                    <div class="flex items-center gap-2 pt-1">
                         <button
                             type="submit"
                             :disabled="editForm.processing"
-                            class="text-xs text-emerald-500 font-bold uppercase"
+                            class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase transition"
                         >
                             {{ t('common.save') }}
                         </button>
                         <button
                             type="button"
-                            class="text-xs text-app-muted uppercase"
+                            class="px-3 py-1 rounded-lg border border-app-border text-xs text-app-muted hover:text-app-text uppercase transition"
                             @click="editingId = null"
                         >
                             {{ t('common.cancel') }}
@@ -154,19 +166,19 @@ const confirmDelete = () => {
             </div>
         </div>
 
-        <p class="text-xs text-app-muted mb-3 font-bold uppercase tracking-widest">
+        <p class="text-[10px] text-app-muted mb-3 font-black uppercase tracking-widest">
             {{ t('settings.add_account') }}
         </p>
 
         <form
-            class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-app-bg p-4 rounded-xl border border-app-border"
+            class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-app-bg p-4 rounded-xl border border-app-border items-start"
             @submit.prevent="createAccount"
         >
             <div>
                 <select
                     v-model="gameForm.game_id"
                     required
-                    class="w-full bg-app-sidebar border border-app-border rounded-lg text-xs text-app-text"
+                    class="w-full bg-app-surface border border-app-border rounded-lg text-xs text-app-text"
                 >
                     <option value="" disabled>{{ t('common.game') }}</option>
                     <option v-for="game in availableGames" :key="game.id" :value="game.id">
@@ -181,7 +193,7 @@ const confirmDelete = () => {
                     v-model="gameForm.rank_id"
                     required
                     :disabled="!gameForm.game_id"
-                    class="w-full bg-app-sidebar border border-app-border rounded-lg text-xs text-app-text disabled:opacity-50"
+                    class="w-full bg-app-surface border border-app-border rounded-lg text-xs text-app-text disabled:opacity-50"
                 >
                     <option value="" disabled>{{ t('common.rank') }}</option>
                     <option v-for="rank in selectedGameRanks" :key="rank.id" :value="rank.id">
@@ -197,7 +209,7 @@ const confirmDelete = () => {
                     type="text"
                     required
                     :placeholder="t('common.ign')"
-                    class="w-full bg-app-sidebar border border-app-border rounded-lg text-xs text-app-text"
+                    class="w-full bg-app-surface border border-app-border rounded-lg text-xs text-app-text"
                 />
                 <InputError :message="gameForm.errors.in_game_name" class="mt-1" />
             </div>
@@ -205,7 +217,7 @@ const confirmDelete = () => {
             <button
                 type="submit"
                 :disabled="gameForm.processing"
-                class="bg-blue-600 hover:bg-blue-700 py-2 rounded-lg font-bold text-xs text-white uppercase transition self-start"
+                class="bg-blue-600 hover:bg-blue-700 py-2.5 rounded-lg font-bold text-xs text-white uppercase transition"
             >
                 {{ t('common.add') }}
             </button>

@@ -31,7 +31,9 @@
         },
         "mic_required": "Mic Required",
         "add_short": "Add",
-        "message_friend": "Message"
+        "message_friend": "Message",
+        "no_open_tabs": "No open chat tabs",
+        "match_found_toast": "Match found! Joining {game}..."
     },
     "dashboard": {
         "title": "Dashboard",
@@ -322,14 +324,17 @@
         "already_registered": "Already have an account?",
         "no_account": "Don't have an account?",
         "welcome_badge": "Next-Gen Matchmaking",
+        "games_badge": "{count} Games Ready",
         "welcome_title": "Find your next winning team.",
         "welcome_subtitle": "The ultimate matchmaking platform for competitive gamers.",
         "get_started": "Get Started Now",
-        "metrics": {
-            "active_matches": "Active Matches",
-            "games_supported": "Games Supported",
-            "chat_latency": "Chat Latency",
-            "fair_play": "Fair Play Rate"
+        "features": {
+            "matchmaking_title": "Smart Squad Matchmaking",
+            "matchmaking_desc": "Filter teammates by game, rank, mood, language, mic preference, and party size.",
+            "chat_title": "Instant Lobby & Group Chat",
+            "chat_desc": "Jump straight into matched lobbies with live messaging, tabs, and vote-to-stay squad chats.",
+            "fair_play_title": "Friends & Active Moderation",
+            "fair_play_desc": "Build your friends list, open private threads, and keep matches clean with verified player reports."
         }
     }
 }

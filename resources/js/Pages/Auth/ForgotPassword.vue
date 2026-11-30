@@ -31,20 +31,20 @@ const submit = () => {
             {{ status }}
         </div>
 
-        <form class="space-y-5" @submit.prevent="submit">
+        <form class="space-y-4" @submit.prevent="submit">
             <div>
-                <label class="text-[10px] text-app-muted uppercase font-black ml-1">
+                <label class="block text-xs font-semibold text-app-muted mb-1">
                     {{ t('auth.email') }}
                 </label>
                 <input
                     v-model="form.email"
                     type="email"
-                    class="w-full bg-app-bg border border-app-border rounded-xl mt-1 text-app-text text-sm"
+                    class="w-full bg-app-bg border border-app-border rounded-xl text-app-text text-sm focus:border-blue-500 focus:ring-blue-500"
                     required
                     autofocus
                     autocomplete="username"
                 />
-                <p v-if="form.errors.email" class="text-red-500 text-[11px] font-bold mt-1">
+                <p v-if="form.errors.email" class="text-red-500 text-xs font-medium mt-1">
                     {{ form.errors.email }}
                 </p>
             </div>
@@ -52,18 +52,22 @@ const submit = () => {
             <button
                 type="submit"
                 :disabled="form.processing"
-                class="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black uppercase text-xs tracking-widest transition shadow-lg disabled:opacity-50"
+                class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold uppercase text-xs tracking-wider transition shadow-lg shadow-blue-600/20 disabled:opacity-50"
             >
                 {{ t('auth.send_reset_link') }}
             </button>
         </form>
 
-        <div class="mt-8 pt-6 border-t border-app-border text-center">
+        <div class="mt-6 pt-5 border-t border-app-border text-center">
             <Link
                 :href="route('login')"
-                class="text-blue-500 font-black uppercase text-xs hover:underline"
+                class="inline-flex items-center gap-1.5 text-blue-500 font-bold text-xs hover:underline"
             >
-                ← {{ t('auth.back_to_login') }}
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 12H5" />
+                    <path d="m12 19-7-7 7-7" />
+                </svg>
+                {{ t('auth.back_to_login') }}
             </Link>
         </div>
     </GuestLayout>

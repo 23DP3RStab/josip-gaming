@@ -58,8 +58,8 @@ const voteStay = () => {
 </script>
 
 <template>
-    <div class="bg-app-sidebar p-4 mb-4 rounded-xl border border-app-border flex flex-wrap gap-3 justify-between items-center shadow-lg">
-        <div class="flex flex-wrap items-center gap-3">
+    <div class="bg-app-surface px-4 py-3.5 rounded-2xl border border-app-border flex flex-wrap gap-3 justify-between items-center shadow-sm">
+        <div class="flex flex-wrap items-center gap-3 min-w-0">
             <span
                 v-if="isReportChat && conversation.report"
                 class="text-xs font-mono font-black px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-500 border border-amber-500/30"
@@ -67,18 +67,21 @@ const voteStay = () => {
                 #{{ conversation.report.id }}
             </span>
 
-            <div>
-                <div v-if="!isEditingName" class="flex items-center group">
-                    <h2 class="text-xl font-bold text-app-text">
+            <div class="min-w-0">
+                <div v-if="!isEditingName" class="flex items-center gap-1.5 group">
+                    <h2 class="text-lg font-black tracking-tight text-app-text truncate">
                         {{ conversation.game_name || t('chat.private_chat') }}
                     </h2>
                     <button
                         v-if="canRename"
                         type="button"
-                        class="ml-2 text-app-muted hover:text-app-text opacity-0 group-hover:opacity-100 transition"
+                        class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-app-muted opacity-60 group-hover:opacity-100 hover:bg-app-bg hover:text-app-text transition"
+                        :title="t('common.edit')"
                         @click="isEditingName = true"
                     >
-                        ✎
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                        </svg>
                     </button>
                 </div>
 
@@ -87,12 +90,20 @@ const voteStay = () => {
                         v-model="nameForm.name"
                         type="text"
                         required
-                        class="bg-app-bg border border-blue-500 rounded text-sm text-app-text px-2 py-1"
+                        class="bg-app-bg border border-blue-500 rounded-lg text-sm text-app-text px-2.5 py-1 focus:ring-blue-500"
                     />
-                    <button type="submit" :disabled="nameForm.processing" class="text-green-500 text-xs font-bold uppercase">
+                    <button
+                        type="submit"
+                        :disabled="nameForm.processing"
+                        class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase transition"
+                    >
                         {{ t('common.save') }}
                     </button>
-                    <button type="button" class="text-app-muted text-xs font-bold uppercase" @click="isEditingName = false">
+                    <button
+                        type="button"
+                        class="px-2.5 py-1 rounded-lg border border-app-border text-app-muted hover:text-app-text text-xs font-bold uppercase transition"
+                        @click="isEditingName = false"
+                    >
                         {{ t('common.cancel') }}
                     </button>
                 </form>
@@ -108,7 +119,7 @@ const voteStay = () => {
             <span
                 v-if="isReportChat"
                 :class="[
-                    'text-[10px] px-2.5 py-1 rounded border uppercase font-black',
+                    'text-[10px] px-2.5 py-1 rounded-full border uppercase font-black',
                     conversation.is_closed
                         ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
                         : 'bg-amber-500/15 text-amber-500 border-amber-500/30',
@@ -120,21 +131,21 @@ const voteStay = () => {
             <span
                 v-else
                 :class="[
-                    'text-[10px] px-2 py-1 rounded border uppercase font-mono',
+                    'text-[10px] px-2.5 py-1 rounded-full border uppercase font-mono font-bold',
                     conversation.is_expired
                         ? 'bg-red-500/10 text-red-500 border-red-500/20'
-                        : 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20',
+                        : 'bg-amber-500/10 text-amber-500 border-amber-500/20',
                 ]"
             >
                 {{ timeLeft }}
             </span>
         </div>
 
-        <div class="flex items-center space-x-3">
+        <div class="flex items-center gap-2">
             <Link
                 v-if="isReportChat && isAdmin"
-                :href="route('admin.dashboard', { tab: 'reports' })"
-                class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold uppercase transition"
+                :href="route('admin.dashboard', { tab: 'reports', report_id: conversation.report?.id })"
+                class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold uppercase transition"
             >
                 {{ t('chat.manage_in_admin') }}
             </Link>
@@ -144,10 +155,10 @@ const voteStay = () => {
                 type="button"
                 :disabled="hasVotedStay"
                 :class="[
-                    'px-4 py-2 rounded-lg text-xs font-bold uppercase transition',
+                    'px-3.5 py-2 rounded-xl text-xs font-bold uppercase transition',
                     hasVotedStay
-                        ? 'bg-app-bg text-app-muted cursor-default'
-                        : 'bg-green-600 hover:bg-green-700 text-white',
+                        ? 'bg-app-bg text-app-muted border border-app-border cursor-default'
+                        : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm',
                 ]"
                 @click="voteStay"
             >
@@ -157,7 +168,7 @@ const voteStay = () => {
             <button
                 v-if="canLeaveOrDismiss"
                 type="button"
-                class="px-4 py-2 border border-red-500/50 text-red-500 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition uppercase"
+                class="px-3.5 py-2 border border-red-500/40 bg-red-500/5 text-red-500 rounded-xl text-xs font-bold hover:bg-red-600 hover:text-white hover:border-red-600 transition uppercase"
                 @click="emit('request-leave')"
             >
                 {{ isReportChat ? t('chat.dismiss_ticket') : t('chat.leave') }}

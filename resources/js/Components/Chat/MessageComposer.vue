@@ -56,21 +56,25 @@ const submit = () => {
 
     <form
         v-else
-        class="p-4 bg-app-bg/50 border-t border-app-border flex gap-2"
+        class="p-3.5 bg-app-bg/40 border-t border-app-border flex items-center gap-2.5"
         @submit.prevent="submit"
     >
         <input
             v-model="form.message_text"
             type="text"
             :placeholder="conversationType === 'report' ? t('chat.report_message_placeholder') : t('chat.message_placeholder')"
-            class="flex-1 bg-app-sidebar border border-app-border rounded-xl text-sm text-app-text placeholder:text-app-muted focus:ring-blue-500"
+            class="flex-1 bg-app-bg border border-app-border rounded-xl px-4 py-2.5 text-sm text-app-text placeholder:text-app-muted focus:border-blue-500 focus:ring-blue-500"
         />
         <button
             type="submit"
             :disabled="form.processing || !form.message_text.trim()"
-            class="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 px-6 py-2 rounded-xl font-bold text-white shadow-lg uppercase text-xs transition"
+            class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 px-5 py-2.5 rounded-xl font-bold text-white shadow-sm uppercase text-xs transition"
         >
-            {{ t('common.send') }}
+            <span>{{ t('common.send') }}</span>
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13" />
+                <polygon points="22 2 15 22 11 13 2 9 22 2" />
+            </svg>
         </button>
     </form>
 </template>

@@ -13,28 +13,36 @@ const emit = defineEmits(['report-user']);
 </script>
 
 <template>
-    <div class="p-4 border-b border-app-border flex gap-2 overflow-x-auto no-scrollbar">
+    <div class="px-4 py-3 border-b border-app-border bg-app-bg/40 flex items-center gap-2 overflow-x-auto no-scrollbar">
         <span
             v-for="user in users"
             :key="user.id"
-            class="text-[10px] px-3 py-1 bg-app-bg rounded-full border border-app-border text-app-text flex items-center gap-1.5"
+            class="text-xs px-2.5 py-1 bg-app-surface rounded-full border border-app-border text-app-text inline-flex items-center gap-1.5 shrink-0"
         >
-            <span>{{ user.name }}</span>
+            <span
+                :class="[
+                    'w-1.5 h-1.5 rounded-full',
+                    user.id === currentUserId ? 'bg-blue-500' : 'bg-emerald-500',
+                ]"
+            />
+            <span class="font-medium">{{ user.name }}</span>
             <span
                 v-if="user.role === 'admin'"
                 class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-500 font-black uppercase text-[9px]"
             >
                 ADMIN
             </span>
-            <span v-if="user.id === currentUserId" class="text-blue-500 font-black">●</span>
             <button
                 v-if="allowReport && user.id !== currentUserId"
                 type="button"
-                class="ml-1 text-red-500/70 hover:text-red-500 font-bold"
+                class="inline-flex items-center justify-center w-5 h-5 -mr-1 rounded-full text-app-muted hover:bg-red-500/15 hover:text-red-500 transition"
                 :title="t('chat.report')"
                 @click="emit('report-user', user)"
             >
-                !
+                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                    <line x1="4" y1="22" x2="4" y2="15" />
+                </svg>
             </button>
         </span>
     </div>

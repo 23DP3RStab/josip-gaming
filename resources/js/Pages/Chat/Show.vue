@@ -82,6 +82,7 @@ const updateTimer = () => {
 const markAsRead = async () => {
     try {
         await axios.post(route('chat.read', liveConversation.value.id));
+        tabStore.clearUnread(liveConversation.value.id);
     } catch (error) {
         console.error('Failed to mark conversation as read', error);
     }
@@ -154,7 +155,10 @@ usePolling(async () => {
         const added = appendUniqueMessages(data.messages);
         if (data.conversation) {
             liveConversation.value = data.conversation;
-            tabStore.updateTabName(data.conversation.id, data.conversation.game_name || t('chat.private_chat'));
+            tabStore.updateTabName(
+                data.conversation.id,
+                data.conversation.game_name || t('chat.private_chat'),
+            );
         }
         if (Array.isArray(data.votes)) {
             liveVotes.value = data.votes;
@@ -164,6 +168,13 @@ usePolling(async () => {
             markAsRead();
         }
     } catch (error) {
+        const status = error?.response?.status;
+        if (status === 403 || status === 404) {
+            isLeaving.value = true;
+            const nextTab = tabStore.removeTab(liveConversation.value.id);
+            router.visit(nextTab ? route('chat.show', nextTab.id) : route('dashboard'));
+            return;
+        }
         console.error('Chat poll failed', error);
     }
 }, 1000);
@@ -173,7 +184,7 @@ usePolling(async () => {
     <Head :title="liveConversation.game_name || t('chat.title')" />
 
     <AuthenticatedLayout>
-        <div class="p-6 h-full flex flex-col">
+        <div class="p-4 h-full flex flex-col gap-3">
             <ChatHeader
                 :conversation="liveConversation"
                 :time-left="timeLeft"
@@ -181,7 +192,7 @@ usePolling(async () => {
                 @request-leave="showLeaveModal = true"
             />
 
-            <div class="bg-app-sidebar rounded-xl flex-1 flex flex-col border border-app-border overflow-hidden shadow-2xl min-h-0">
+            <div class="bg-app-surface rounded-2xl flex-1 flex flex-col border border-app-border overflow-hidden shadow-sm min-h-0">
                 <ParticipantBar
                     :users="liveConversation.users"
                     :current-user-id="auth.user.id"
