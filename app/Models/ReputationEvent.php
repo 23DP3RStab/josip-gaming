@@ -24,6 +24,12 @@ class ReputationEvent extends Model
 
     public const TYPE_ADMIN_ADJUSTMENT = 'admin_adjustment';
 
+    public const TYPE_FEEDBACK_POSITIVE = 'feedback_positive';
+
+    public const TYPE_FEEDBACK_NEGATIVE = 'feedback_negative';
+
+    public const TYPE_FEEDBACK_UPDATED = 'feedback_updated';
+
     protected $fillable = [
         'user_id',
         'actor_id',

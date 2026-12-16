@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\UserHistoryController as AdminUserHistoryController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\FriendshipController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\MatchmakingController;
@@ -64,6 +65,10 @@ Route::middleware(['auth', 'not-banned'])->group(function () {
     });
 
     Route::post('/reports', [ReportController::class, 'store'])->name('report.store');
+    Route::post('/feedback', [FeedbackController::class, 'store'])->name('feedback.store');
+    Route::post('/feedback/batch', [FeedbackController::class, 'storeBatch'])->name('feedback.batch');
+    Route::post('/feedback/prompts/{conversation}/dismiss', [FeedbackController::class, 'dismissPrompt'])->name('feedback.prompts.dismiss');
+    Route::post('/feedback/prompts/{conversation}/snooze', [FeedbackController::class, 'snoozePrompt'])->name('feedback.prompts.snooze');
     Route::post('/warnings/{warning}/acknowledge', [WarningController::class, 'acknowledge'])->name('warnings.acknowledge');
 
     Route::prefix('admin')->name('admin.')->middleware('admin')->group(function () {

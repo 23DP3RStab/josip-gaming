@@ -7,6 +7,7 @@ use App\Models\Friendship;
 use App\Models\Game;
 use App\Models\User;
 use App\Services\ConversationService;
+use App\Services\FeedbackService;
 use App\Services\SessionService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -17,7 +18,8 @@ class HandleInertiaRequests extends Middleware
 
     public function __construct(
         private readonly ConversationService $conversationService,
-        private readonly SessionService $sessionService
+        private readonly SessionService $sessionService,
+        private readonly FeedbackService $feedbackService
     ) {}
 
     /**
@@ -74,6 +76,9 @@ class HandleInertiaRequests extends Middleware
                     ->unacknowledged()
                     ->latest()
                     ->get(['id', 'reason', 'report_id', 'created_at']),
+                'pendingFeedbackPrompt' => $user->status === User::STATUS_DND
+                    ? null
+                    : $this->feedbackService->getPendingPromptForUser($user),
                 'games' => fn () => Game::with('ranks')->orderBy('name')->get(),
                 'gameAccounts' => $user->gameAccounts()->with(['game.ranks', 'rank'])->get(),
                 'activeLobby' => $sidebar['activeLobby'],
@@ -89,6 +94,7 @@ class HandleInertiaRequests extends Middleware
                     'language' => $activeQueue->language,
                     'lobby_size' => $activeQueue->lobby_size,
                     'mic_required' => $activeQueue->mic_required,
+                    'reputation_pool' => $activeQueue->reputation_pool,
                     'created_at' => $activeQueue->created_at?->toIso8601String(),
                 ] : null,
                 'friends' => $user->getFriendsList(),

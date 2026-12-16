@@ -10,6 +10,8 @@ import MessageList from '@/Components/Chat/MessageList.vue';
 import MessageComposer from '@/Components/Chat/MessageComposer.vue';
 import ConfirmModal from '@/Components/Modals/ConfirmModal.vue';
 import ReportUserModal from '@/Components/Modals/ReportUserModal.vue';
+import FeedbackModal from '@/Components/Modals/FeedbackModal.vue';
+import SquadFeedbackPromptModal from '@/Components/Modals/SquadFeedbackPromptModal.vue';
 import { usePolling } from '@/Composables/usePolling';
 import { useTabStore } from '@/Stores/tabStore';
 
@@ -29,9 +31,11 @@ const liveVotes = ref([...props.votes]);
 
 const isLeaving = ref(false);
 const showLeaveModal = ref(false);
+const showLeaveFeedbackModal = ref(false);
 const reportTarget = ref(null);
 const reportMessage = ref(null);
 const blockTarget = ref(null);
+const feedbackTarget = ref(null);
 const messageListRef = ref(null);
 const timeLeft = ref('...');
 
@@ -71,6 +75,64 @@ const hasVotedStay = computed(() =>
 );
 
 const isReportChat = computed(() => liveConversation.value.type === 'report');
+const allowFeedback = computed(() => ['lobby', 'group'].includes(liveConversation.value.type));
+
+const eligibleLeaveTeammates = computed(() => {
+    if (!allowFeedback.value) return [];
+    return (liveConversation.value.users || [])
+        .filter(
+            (u) =>
+                u.id !== props.auth.user.id &&
+                !u.my_feedback &&
+                !u.feedback_cooldown_until,
+        )
+        .map((u) => ({
+            id: u.id,
+            name: u.name,
+            reputation_score: u.reputation_score ?? 50,
+            reputation_tier: u.reputation_tier,
+        }));
+});
+
+const leaveFeedbackPrompt = computed(() => {
+    if (!showLeaveFeedbackModal.value || eligibleLeaveTeammates.value.length === 0) {
+        return null;
+    }
+    return {
+        conversation_id: liveConversation.value.id,
+        game_name: liveConversation.value.game_name,
+        type: liveConversation.value.type,
+        is_expired: Boolean(liveConversation.value.is_expired),
+        created_at: liveConversation.value.created_at,
+        teammates: eligibleLeaveTeammates.value,
+    };
+});
+
+const handleRequestLeave = () => {
+    const minMinutes = liveConversation.value.feedback_leave_min_minutes ?? 15;
+    const createdAtMs = liveConversation.value.created_at
+        ? new Date(liveConversation.value.created_at).getTime()
+        : null;
+    const elapsedMinutes = createdAtMs !== null ? (Date.now() - createdAtMs) / 60000 : 0;
+
+    if (
+        allowFeedback.value &&
+        !liveConversation.value.feedback_prompt_dismissed &&
+        elapsedMinutes >= minMinutes &&
+        eligibleLeaveTeammates.value.length > 0
+    ) {
+        showLeaveFeedbackModal.value = true;
+        return;
+    }
+
+    showLeaveModal.value = true;
+};
+
+const handleSubmittedAndLeft = () => {
+    isLeaving.value = true;
+    showLeaveFeedbackModal.value = false;
+    tabStore.removeTab(liveConversation.value.id);
+};
 
 const updateTimer = () => {
     if (liveConversation.value.is_expired) {
@@ -148,6 +210,7 @@ watch(
 const confirmLeave = () => {
     isLeaving.value = true;
     showLeaveModal.value = false;
+    showLeaveFeedbackModal.value = false;
     tabStore.removeTab(liveConversation.value.id);
     router.post(route('chat.leave', liveConversation.value.id));
 };
@@ -195,13 +258,15 @@ usePolling(async () => {
 <template>
     <Head :title="liveConversation.game_name || t('chat.title')" />
 
-    <AuthenticatedLayout>
+    <AuthenticatedLayout
+        :suppress-feedback-prompt="showLeaveFeedbackModal || Boolean(feedbackTarget)"
+    >
         <div class="p-4 h-full flex flex-col gap-3">
             <ChatHeader
                 :conversation="liveConversation"
                 :time-left="timeLeft"
                 :has-voted-stay="hasVotedStay"
-                @request-leave="showLeaveModal = true"
+                @request-leave="handleRequestLeave"
             />
 
             <div class="bg-app-surface rounded-2xl flex-1 flex flex-col border border-app-border overflow-hidden shadow-sm min-h-0">
@@ -210,9 +275,11 @@ usePolling(async () => {
                     :current-user-id="auth.user.id"
                     :allow-report="!isReportChat"
                     :allow-block="!isReportChat"
+                    :allow-feedback="allowFeedback"
                     @report-user="openUserReport"
                     @block-user="blockTarget = $event"
                     @unblock-user="unblockUser"
+                    @rate-user="feedbackTarget = $event"
                 />
 
                 <MessageList
@@ -261,6 +328,22 @@ usePolling(async () => {
             :conversation-id="liveConversation.id"
             :reported-message="reportMessage"
             @close="closeReportModal"
+        />
+
+        <FeedbackModal
+            :show="Boolean(feedbackTarget)"
+            :user="feedbackTarget"
+            :conversation-id="liveConversation.id"
+            @close="feedbackTarget = null"
+        />
+
+        <SquadFeedbackPromptModal
+            :show="showLeaveFeedbackModal"
+            :prompt="leaveFeedbackPrompt"
+            mode="leave"
+            @close="showLeaveFeedbackModal = false"
+            @skip-and-leave="confirmLeave"
+            @submitted-and-left="handleSubmittedAndLeft"
         />
     </AuthenticatedLayout>
 </template>

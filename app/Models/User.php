@@ -117,6 +117,20 @@ class User extends Authenticatable
         return $this->reputationTier() === self::TIER_TRUSTED;
     }
 
+    /**
+     * Unsigned magnitude of reputation impact when this user rates another player.
+     * Low Trust users cannot submit negative feedback (weight 0).
+     */
+    public function feedbackWeight(int $rating): int
+    {
+        return match ($this->reputationTier()) {
+            self::TIER_TRUSTED => 3,
+            self::TIER_GOOD => 2,
+            self::TIER_CAUTIOUS => 1,
+            default => $rating > 0 ? 1 : 0,
+        };
+    }
+
     public function isReportBanned(): bool
     {
         return $this->report_banned_until !== null && $this->report_banned_until->isFuture();
@@ -237,7 +251,11 @@ class User extends Authenticatable
     public function conversations(): BelongsToMany
     {
         return $this->belongsToMany(Conversation::class)
-            ->withPivot('last_read_at')
+            ->withPivot([
+                'last_read_at',
+                'feedback_prompt_dismissed_at',
+                'feedback_prompt_snoozed_until',
+            ])
             ->withTimestamps();
     }
 
@@ -284,6 +302,16 @@ class User extends Authenticatable
     public function reputationEvents(): HasMany
     {
         return $this->hasMany(ReputationEvent::class);
+    }
+
+    public function feedbackGiven(): HasMany
+    {
+        return $this->hasMany(UserFeedback::class, 'giver_id');
+    }
+
+    public function feedbackReceived(): HasMany
+    {
+        return $this->hasMany(UserFeedback::class, 'recipient_id');
     }
 
     public function blocks(): HasMany

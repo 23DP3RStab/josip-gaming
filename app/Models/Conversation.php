@@ -46,7 +46,11 @@ class Conversation extends Model
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class)
-            ->withPivot('last_read_at')
+            ->withPivot([
+                'last_read_at',
+                'feedback_prompt_dismissed_at',
+                'feedback_prompt_snoozed_until',
+            ])
             ->withTimestamps();
     }
 

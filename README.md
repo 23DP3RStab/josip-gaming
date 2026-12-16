@@ -8,14 +8,14 @@ Josip Gaming is a **Laravel 13 + Inertia/Vue 3** web platform where gamers link 
 
 - **Authentication & Multi-Device Sessions**: Registration with password complexity rules, rate-limited login, password reset, browser-session cookies (`SESSION_EXPIRE_ON_CLOSE=true`) when **"Stay Logged In"** is unchecked vs. 30-day persistent recaller cookies when checked, poll-safe cookie handling (`PreventPollCookieResurrection`), single-device logout, database-backed active session listing, individual session sign-out, and password-confirmed **Log Out Other Devices** (invalidates both database sessions and remember-me cookies).
 - **Game Identities**: Link accounts per game with validated game-matched rank tiers and in-game names.
-- **Conflict-Free Matchmaking**: Transactional queue filtered by game, rank, mood (`casual`/`competitive`), language (`en`/`lv`/`ru`/`de`), microphone preference, and lobby size (`2`/`3`/`5`), using block-aware squad matching so mutually blocked players are never placed into the same lobby.
+- **Conflict-Free & Reputation-Aware Matchmaking**: Transactional queue filtered by game, rank, mood (`casual`/`competitive`), language (`en`/`lv`/`ru`/`de`), microphone preference, and lobby size (`2`/`3`/`5`), combining block-aware squad matching with reputation pools (isolated **Low-Trust `<25`** pool, **Standard `25–100`** pool, and optional **Trusted-Only `75+`** opt-in toggle).
 - **Real-Time Tabbed Chat**: 1-second incremental chat polling, per-user persisted and auto-pruned chat tabs, 12-hour lobby expiration, unanimous vote-to-stay upgrade into permanent squad group chats, private 1-on-1 DMs, and reliable match-found auto-redirect with toast notifications.
 - **Friends & Bidirectional User Blocking**: Debounced player search, friend requests (accept/decline), and full social blocking (auto-unfriends, hides from search, blocks requests and private DMs, prevents matchmaking together, and managed via Settings → Blocked Users).
 - **Live User Status & Presence**: Automatic activity tracking (`last_seen_at`) plus manual status selector (`Online`, `Do Not Disturb` quiet mode that mutes non-error toasts and unread pulses, and `Appear Offline`) with live status dots across friends and chat participants.
 - **Reporting, Immutable Evidence & Moderation**: Report players, conversations, or specific messages with an immutable JSON context snapshot (`evidence_snapshot`) that survives lobby deletion. Automatically opens a numbered **Report #N** admin–reporter support chat shown separately at the top of the sidebar (collapsed to top 3 with expand/collapse toggle, capped at 10 for admins with an Admin Panel overflow link).
 - **Admin Control Center & User History**: Dashboard KPIs, game popularity stats, formula-safe CSV export, searchable/sortable/paginated user management, game & rank catalog CRUD, read-only live chat transcript viewer, graduated report resolution (`dismissed`, `fake_report`, `warning`, `mute`, `temp_ban`, `perm_ban`), blocking warning acknowledgement modals, and a per-user **Moderation History** timeline with reporter accuracy % and punishment breakdowns.
-- **Reputation System & Report-Bans**: Bounded `0–100` reputation score (default `50`) across 4 tiers (`Low Trust`, `Cautious`, `Good Standing`, `Trusted`), immutable `reputation_events` audit ledger, automatic reputation deltas on report resolutions (`+3` upheld reporter, `-8` false report, `-8` warning, `-15` mute, `-25` temp ban, `0` perm ban), escalating automated report-bans for repeat false reporters (`2` in 30d → `7d`, `3+` → `30d`), plus manual admin report-ban/lift and reputation adjustment controls.
-- **Localization & Theming**: Full English and Latvian (`en`/`lv`, 356 synced keys) via `vue-i18n` and cohesive Dark/Light theme support via CSS variables and Tailwind CSS v4.
+- **Reputation System, Player Feedback, Prompts, Pools & Report-Bans**: Bounded `0–100` reputation score (default `50`) across 4 tiers (`Low Trust`, `Cautious`, `Good Standing`, `Trusted`), immutable `reputation_events` ledger, match-gated tier-weighted teammate feedback (`±3`/`±2`/`±1`, Low-Trust positive-only, 7-day cooldown, sentiment tags, anonymous to players & auditable by admins), automatic post-match squad feedback prompts (after 1h up to 48h including expired lobbies, plus 15m+ leave-lobby batch prompts with +1h snooze, DB dismiss, and DND suppression), reputation-aware matchmaking pools (`low`, `standard`, `trusted_only`), soft Low-Trust guardrails (no chat renaming, 3 friend requests / 24h cap, Dashboard recovery banner), automatic moderation reputation deltas, escalating auto report-bans for repeat false reporters (`2` in 30d → `7d`, `3+` → `30d`), plus manual admin report-ban/lift and reputation adjustment controls.
+- **Localization & Theming**: Full English and Latvian (`en`/`lv`, 414 synced keys) via `vue-i18n` and cohesive Dark/Light theme support via CSS variables and Tailwind CSS v4.
 
 ## Tech Stack
 
@@ -24,7 +24,7 @@ Josip Gaming is a **Laravel 13 + Inertia/Vue 3** web platform where gamers link 
 - PHP `^8.3` (supports PHP 8.3 – 8.5)
 - Laravel `^13.0` + Inertia Laravel `^2.0` + Tightenco Ziggy `^2.0`
 - SQLite by default (configurable in `.env`; database-backed sessions, cache, and queue)
-- Pest `^4.0` (68 feature tests) + Laravel Pint `^1.27`
+- Pest `^4.0` (78 feature tests) + Laravel Pint `^1.27`
 
 ### Frontend
 
@@ -109,7 +109,7 @@ npm run build
 ## Testing & Code Quality
 
 ```bash
-# Run Pest feature test suite (68 tests)
+# Run Pest feature test suite (78 tests)
 composer test
 
 # Format PHP with Laravel Pint
@@ -130,21 +130,21 @@ app/
   Http/Middleware/         AdminMiddleware, EnsureUserNotBanned, PreventPollCookieResurrection,
                            UpdateUserPresence, HandleInertiaRequests
   Http/Requests/           Dedicated Form Requests for validation & authorization
-  Models/                  14 Eloquent models (User, Game, Rank, GameAccount, MatchQueue, Conversation,
+  Models/                  15 Eloquent models (User, Game, Rank, GameAccount, MatchQueue, Conversation,
                            Message, Vote, Friendship, UserBlock, Report, UserWarning, ModerationAction,
-                           ReputationEvent)
+                           ReputationEvent, UserFeedback)
   Policies/                ConversationPolicy, GameAccountPolicy, FriendshipPolicy
   Services/                MatchmakingService, ConversationService, ReportService, ReputationService,
-                           UserHistoryService, AdminStatsService, SessionService
+                           FeedbackService, UserHistoryService, AdminStatsService, SessionService
 database/
   factories/               Model factories for testing
-  migrations/              23 schema, constraint, moderation, blocking, presence & reputation migrations
+  migrations/              26 schema, constraint, moderation, blocking, presence, reputation, feedback & prompt migrations
   seeders/                 DatabaseSeeder & idempotent GameSeeder
 resources/js/
   Components/              Modular UI (Admin/, Chat/, Modals/, Profile/, Sidebar/, shared controls)
   Composables/             useTheme, useDebounce, usePolling, useToast
   Layouts/                 AuthenticatedLayout, GuestLayout
-  Locales/                 en.json, lv.json (356 synced keys)
+  Locales/                 en.json, lv.json (414 synced keys)
   Pages/                   Inertia page entrypoints (Welcome, Auth/*, Dashboard, Chat/*, Profile/*, Admin/*)
   Stores/                  Pinia stores (queueStore, tabStore)
 routes/
@@ -153,6 +153,6 @@ routes/
   console.php              Scheduled lobby expiry command (conversations:expire-lobbies)
 scripts/
   launch.ps1               Windows PowerShell launcher invoked by launch.bat
-tests/Feature/             Pest 4 feature test suite (16 files, 68 tests)
+tests/Feature/             Pest 4 feature test suite (17 files, 78 tests)
 DOCUMENTATION.md           Full system, architecture, API, security & database specification
 ```

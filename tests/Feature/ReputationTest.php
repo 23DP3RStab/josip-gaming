@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Conversation;
+use App\Models\Friendship;
 use App\Models\ModerationAction;
 use App\Models\Report;
 use App\Models\ReputationEvent;
@@ -198,4 +200,44 @@ test('admin can manually report-ban during fake report resolution, adjust reputa
             ->where('filters.sort_by', 'reputation_score')
             ->where('users.data.0.id', $player->id)
         );
+});
+
+test('low-trust accounts cannot rename group chats and are capped at 3 friend requests per 24 hours', function () {
+    $lowTrust = User::factory()->create(['reputation_score' => 20]);
+    $normal = User::factory()->create(['reputation_score' => 50]);
+    $targets = User::factory()->count(4)->create();
+
+    $group = Conversation::create([
+        'type' => Conversation::TYPE_GROUP,
+        'game_name' => 'Original Squad',
+        'status' => Conversation::STATUS_ACTIVE,
+    ]);
+    $group->users()->attach([$lowTrust->id, $normal->id]);
+
+    // Low-trust cannot rename
+    $this->actingAs($lowTrust)
+        ->patch(route('chat.update', $group), ['name' => 'Hacked Name'])
+        ->assertForbidden();
+    expect($group->fresh()->game_name)->toBe('Original Squad');
+
+    // Normal user can rename
+    $this->actingAs($normal)
+        ->patch(route('chat.update', $group), ['name' => 'Renamed Squad'])
+        ->assertRedirect();
+    expect($group->fresh()->game_name)->toBe('Renamed Squad');
+
+    // Low-trust can send 3 friend requests within 24h, 4th is blocked
+    for ($i = 0; $i < 3; $i++) {
+        $this->actingAs($lowTrust)
+            ->post(route('friends.request', $targets[$i]))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+    }
+    expect(Friendship::where('user_id', $lowTrust->id)->count())->toBe(3);
+
+    $this->actingAs($lowTrust)
+        ->post(route('friends.request', $targets[3]))
+        ->assertRedirect()
+        ->assertSessionHas('error');
+    expect(Friendship::where('user_id', $lowTrust->id)->count())->toBe(3);
 });

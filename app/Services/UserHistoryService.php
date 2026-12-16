@@ -6,9 +6,14 @@ use App\Models\ModerationAction;
 use App\Models\Report;
 use App\Models\ReputationEvent;
 use App\Models\User;
+use App\Models\UserFeedback;
 
 class UserHistoryService
 {
+    public function __construct(
+        private readonly FeedbackService $feedbackService
+    ) {}
+
     /**
      * Build complete moderation summary and chronological timeline for an admin user profile.
      *
@@ -151,6 +156,52 @@ class UserHistoryService
             ])
             ->values();
 
+        $feedbackSummary = $this->feedbackService->getSummaryForUser($user);
+
+        $feedbackReceived = $user->feedbackReceived()
+            ->with(['giver:id,name,reputation_score', 'conversation:id,type,game_name'])
+            ->latest('id')
+            ->limit(30)
+            ->get()
+            ->map(fn (UserFeedback $fb) => [
+                'id' => $fb->id,
+                'rating' => $fb->rating,
+                'weight' => $fb->weight,
+                'tags' => $fb->tags ?? [],
+                'comment' => $fb->comment,
+                'conversation_id' => $fb->conversation_id,
+                'conversation_name' => $fb->conversation?->game_name,
+                'other_user' => $fb->giver ? [
+                    'id' => $fb->giver->id,
+                    'name' => $fb->giver->name,
+                    'reputation_score' => (int) ($fb->giver->reputation_score ?? User::REPUTATION_DEFAULT),
+                ] : null,
+                'created_at' => $fb->created_at?->toIso8601String(),
+            ])
+            ->values();
+
+        $feedbackGiven = $user->feedbackGiven()
+            ->with(['recipient:id,name,reputation_score', 'conversation:id,type,game_name'])
+            ->latest('id')
+            ->limit(30)
+            ->get()
+            ->map(fn (UserFeedback $fb) => [
+                'id' => $fb->id,
+                'rating' => $fb->rating,
+                'weight' => $fb->weight,
+                'tags' => $fb->tags ?? [],
+                'comment' => $fb->comment,
+                'conversation_id' => $fb->conversation_id,
+                'conversation_name' => $fb->conversation?->game_name,
+                'other_user' => $fb->recipient ? [
+                    'id' => $fb->recipient->id,
+                    'name' => $fb->recipient->name,
+                    'reputation_score' => (int) ($fb->recipient->reputation_score ?? User::REPUTATION_DEFAULT),
+                ] : null,
+                'created_at' => $fb->created_at?->toIso8601String(),
+            ])
+            ->values();
+
         return [
             'targetUser' => [
                 'id' => $user->id,
@@ -177,6 +228,9 @@ class UserHistoryService
             'summary' => $summary,
             'timeline' => $sortedTimeline,
             'reputationEvents' => $reputationEvents,
+            'feedbackSummary' => $feedbackSummary,
+            'feedbackReceived' => $feedbackReceived,
+            'feedbackGiven' => $feedbackGiven,
         ];
     }
 }

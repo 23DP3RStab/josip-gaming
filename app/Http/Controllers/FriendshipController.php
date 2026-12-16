@@ -52,6 +52,20 @@ class FriendshipController extends Controller
             return back()->with('error', 'You cannot send a friend request to this player.');
         }
 
+        if ($sender->isLowTrust()) {
+            $sentLast24h = Friendship::query()
+                ->where('user_id', $senderId)
+                ->where('created_at', '>=', now()->subDay())
+                ->count();
+
+            if ($sentLast24h >= Friendship::LOW_TRUST_DAILY_REQUEST_LIMIT) {
+                return back()->with(
+                    'error',
+                    'Low Trust accounts can send up to '.Friendship::LOW_TRUST_DAILY_REQUEST_LIMIT.' friend requests per 24 hours.'
+                );
+            }
+        }
+
         $exists = Friendship::query()
             ->where(function ($q) use ($senderId, $user) {
                 $q->where('user_id', $senderId)->where('friend_id', $user->id);

@@ -16,6 +16,18 @@ class MatchQueue extends Model
 
     public const LOBBY_SIZES = [2, 3, 5];
 
+    public const POOL_LOW = 'low';
+
+    public const POOL_STANDARD = 'standard';
+
+    public const POOL_TRUSTED_ONLY = 'trusted_only';
+
+    public const POOLS = [
+        self::POOL_LOW,
+        self::POOL_STANDARD,
+        self::POOL_TRUSTED_ONLY,
+    ];
+
     protected $fillable = [
         'user_id',
         'game_account_id',
@@ -25,6 +37,7 @@ class MatchQueue extends Model
         'mic_required',
         'language',
         'lobby_size',
+        'reputation_pool',
     ];
 
     protected function casts(): array

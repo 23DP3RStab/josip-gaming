@@ -9,6 +9,11 @@ import ChatTabBar from '@/Components/Sidebar/ChatTabBar.vue';
 import SocialSidebar from '@/Components/Sidebar/SocialSidebar.vue';
 import FlashToast from '@/Components/FlashToast.vue';
 import WarningNoticeModal from '@/Components/Modals/WarningNoticeModal.vue';
+import SquadFeedbackPromptModal from '@/Components/Modals/SquadFeedbackPromptModal.vue';
+
+const props = defineProps({
+    suppressFeedbackPrompt: { type: Boolean, default: false },
+});
 
 const page = usePage();
 const queueStore = useQueueStore();
@@ -25,6 +30,18 @@ const friends = computed(() => page.props.auth.friends || []);
 const pendingRequests = computed(() => page.props.auth.pendingRequests || []);
 const activeSessionsCount = computed(() => page.props.auth.activeSessionsCount || 1);
 const currentConversation = computed(() => page.props.conversation || null);
+const hasBlockingWarning = computed(
+    () => (page.props.auth?.unacknowledgedWarnings || []).length > 0,
+);
+const isDnd = computed(() => user.value?.status === 'dnd');
+const pendingFeedbackPrompt = computed(() => page.props.auth?.pendingFeedbackPrompt || null);
+const showAutoFeedbackPrompt = computed(
+    () =>
+        Boolean(pendingFeedbackPrompt.value) &&
+        !hasBlockingWarning.value &&
+        !isDnd.value &&
+        !props.suppressFeedbackPrompt,
+);
 
 // Keep tab store scoped to the active account (resets immediately on account switch/logout)
 watch(
@@ -101,6 +118,11 @@ usePolling(() => {
         />
 
         <WarningNoticeModal />
+        <SquadFeedbackPromptModal
+            :show="showAutoFeedbackPrompt"
+            :prompt="pendingFeedbackPrompt"
+            mode="auto"
+        />
         <FlashToast />
     </div>
 </template>

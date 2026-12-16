@@ -43,6 +43,7 @@ class ConversationPolicy
     public function update(User $user, Conversation $conversation): bool
     {
         return $conversation->hasParticipant($user)
+            && ! $user->isLowTrust()
             && ! in_array($conversation->type, [Conversation::TYPE_PRIVATE, Conversation::TYPE_REPORT], true)
             && ! $conversation->isLocked();
     }

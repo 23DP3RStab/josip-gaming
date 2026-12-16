@@ -3,15 +3,22 @@
 namespace App\Http\Controllers;
 
 use App\Models\ReputationEvent;
+use App\Services\FeedbackService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        private readonly FeedbackService $feedbackService
+    ) {}
+
     public function __invoke(Request $request): Response
     {
-        $recentReputationEvents = $request->user()
+        $user = $request->user();
+
+        $recentReputationEvents = $user
             ->reputationEvents()
             ->latest('id')
             ->limit(8)
@@ -29,6 +36,7 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard', [
             'recentReputationEvents' => $recentReputationEvents,
+            'feedbackSummary' => $this->feedbackService->getSummaryForUser($user),
         ]);
     }
 }

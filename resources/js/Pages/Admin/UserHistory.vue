@@ -17,11 +17,22 @@ const props = defineProps({
     summary: { type: Object, required: true },
     timeline: { type: Array, default: () => [] },
     reputationEvents: { type: Array, default: () => [] },
+    feedbackSummary: {
+        type: Object,
+        default: () => ({ positive_count: 0, negative_count: 0, total_count: 0, positive_rate: null, top_tags: [] }),
+    },
+    feedbackReceived: { type: Array, default: () => [] },
+    feedbackGiven: { type: Array, default: () => [] },
 });
 
 const currentUserId = page.props.auth.user.id;
 const showBanModal = ref(false);
 const showReportBanForm = ref(false);
+const feedbackTab = ref('received');
+
+const visibleFeedbackRows = computed(() =>
+    feedbackTab.value === 'given' ? props.feedbackGiven : props.feedbackReceived,
+);
 
 const repForm = useForm({
     delta: 5,
@@ -432,6 +443,108 @@ const formatDateTime = (iso) => {
                                 </span>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Admin Player Feedback Audit -->
+            <section class="bg-app-surface p-6 rounded-2xl border border-app-border shadow-lg space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <h2 class="text-sm font-black uppercase tracking-wider text-app-text">
+                            {{ t('feedback.admin_audit_title') }}
+                        </h2>
+                        <span class="text-[11px] font-mono font-black px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-500">
+                            +{{ feedbackSummary.positive_count }}
+                        </span>
+                        <span class="text-[11px] font-mono font-black px-2 py-0.5 rounded bg-red-500/15 text-red-500">
+                            -{{ feedbackSummary.negative_count }}
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <button
+                            type="button"
+                            :class="[
+                                'px-3 py-1 rounded-lg text-[11px] font-black uppercase transition',
+                                feedbackTab === 'received'
+                                    ? 'bg-blue-600 text-white'
+                                    : 'bg-app-bg text-app-muted border border-app-border hover:text-app-text',
+                            ]"
+                            @click="feedbackTab = 'received'"
+                        >
+                            {{ t('feedback.admin_received') }} ({{ feedbackReceived.length }})
+                        </button>
+                        <button
+                            type="button"
+                            :class="[
+                                'px-3 py-1 rounded-lg text-[11px] font-black uppercase transition',
+                                feedbackTab === 'given'
+                                    ? 'bg-blue-600 text-white'
+                                    : 'bg-app-bg text-app-muted border border-app-border hover:text-app-text',
+                            ]"
+                            @click="feedbackTab = 'given'"
+                        >
+                            {{ t('feedback.admin_given') }} ({{ feedbackGiven.length }})
+                        </button>
+                    </div>
+                </div>
+
+                <p v-if="visibleFeedbackRows.length === 0" class="text-xs text-app-muted italic">
+                    {{ t('feedback.admin_empty') }}
+                </p>
+
+                <div v-else class="max-h-64 overflow-y-auto custom-scrollbar divide-y divide-app-border">
+                    <div
+                        v-for="fb in visibleFeedbackRows"
+                        :key="fb.id"
+                        class="py-3 flex flex-wrap items-start justify-between gap-3 text-xs"
+                    >
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span
+                                    :class="[
+                                        'font-mono font-black px-2 py-0.5 rounded-md',
+                                        fb.rating > 0
+                                            ? 'bg-emerald-500/15 text-emerald-500'
+                                            : 'bg-red-500/15 text-red-500',
+                                    ]"
+                                >
+                                    {{ fb.weight > 0 ? `+${fb.weight}` : fb.weight }}
+                                </span>
+                                <span class="text-app-muted">
+                                    {{ feedbackTab === 'received' ? t('feedback.from_label') : t('feedback.to_label') }}
+                                </span>
+                                <Link
+                                    v-if="fb.other_user"
+                                    :href="route('admin.users.show', fb.other_user.id)"
+                                    class="font-bold text-blue-500 hover:underline"
+                                >
+                                    {{ fb.other_user.name }}
+                                </Link>
+                                <span v-if="fb.conversation_name" class="text-[11px] text-app-muted">
+                                    · {{ fb.conversation_name }}
+                                </span>
+                            </div>
+
+                            <div v-if="fb.tags?.length > 0" class="flex flex-wrap gap-1">
+                                <span
+                                    v-for="tag in fb.tags"
+                                    :key="tag"
+                                    class="px-2 py-0.5 rounded bg-app-bg border border-app-border text-[10px] font-bold text-app-muted"
+                                >
+                                    {{ t(`feedback.tags.${tag}`) }}
+                                </span>
+                            </div>
+
+                            <p v-if="fb.comment" class="text-[11px] text-app-muted italic">
+                                "{{ fb.comment }}"
+                            </p>
+                        </div>
+
+                        <span class="text-[10px] text-app-muted shrink-0">
+                            {{ formatDateTime(fb.created_at) }}
+                        </span>
                     </div>
                 </div>
             </section>

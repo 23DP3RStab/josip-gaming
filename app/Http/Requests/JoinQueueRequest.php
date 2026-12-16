@@ -30,6 +30,7 @@ class JoinQueueRequest extends FormRequest
             'mic_required' => ['required', 'boolean'],
             'language' => ['required', 'string', Rule::in(MatchQueue::LANGUAGES)],
             'lobby_size' => ['required', 'integer', Rule::in(MatchQueue::LOBBY_SIZES)],
+            'trusted_only' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -38,6 +39,15 @@ class JoinQueueRequest extends FormRequest
         return [
             function (Validator $validator): void {
                 if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+                if ($this->boolean('trusted_only') && ! $this->user()->isTrusted()) {
+                    $validator->errors()->add(
+                        'trusted_only',
+                        'Only Trusted players (75+ reputation) can queue for Trusted-Only lobbies.'
+                    );
+
                     return;
                 }
 

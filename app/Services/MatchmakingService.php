@@ -39,6 +39,8 @@ class MatchmakingService
             ->findOrFail($validated['game_account_id']);
 
         return DB::transaction(function () use ($user, $account, $validated): ?Conversation {
+            $reputationPool = $this->resolvePoolForUser($user, (bool) ($validated['trusted_only'] ?? false));
+
             MatchQueue::updateOrCreate(
                 ['user_id' => $user->id],
                 [
@@ -49,6 +51,7 @@ class MatchmakingService
                     'mic_required' => (bool) $validated['mic_required'],
                     'language' => $validated['language'],
                     'lobby_size' => (int) $validated['lobby_size'],
+                    'reputation_pool' => $reputationPool,
                 ]
             );
 
@@ -61,6 +64,12 @@ class MatchmakingService
                 ->where('language', $validated['language'])
                 ->where('lobby_size', $lobbySize)
                 ->where('mic_required', (bool) $validated['mic_required'])
+                ->when(
+                    $reputationPool === MatchQueue::POOL_LOW,
+                    fn ($q) => $q->where('reputation_pool', MatchQueue::POOL_LOW),
+                    fn ($q) => $q->where('reputation_pool', '!=', MatchQueue::POOL_LOW)
+                )
+                ->with('user:id,reputation_score')
                 ->orderBy('created_at')
                 ->lockForUpdate()
                 ->get();
@@ -69,12 +78,19 @@ class MatchmakingService
                 return null;
             }
 
-            $orderedCandidateIds = $potentialMatches->pluck('user_id')
-                ->map(fn ($id) => (int) $id)
-                ->values()
-                ->all();
+            /** @var array<int, array{pool: string, score: int}> $candidateMeta */
+            $candidateMeta = [];
+            $orderedCandidateIds = [];
+            foreach ($potentialMatches as $entry) {
+                $uid = (int) $entry->user_id;
+                $orderedCandidateIds[] = $uid;
+                $candidateMeta[$uid] = [
+                    'pool' => (string) ($entry->reputation_pool ?: MatchQueue::POOL_STANDARD),
+                    'score' => (int) ($entry->user?->reputation_score ?? User::REPUTATION_DEFAULT),
+                ];
+            }
 
-            $matchedUserIds = $this->findCompatibleGroup($user->id, $orderedCandidateIds, $lobbySize);
+            $matchedUserIds = $this->findCompatibleGroup($user->id, $orderedCandidateIds, $lobbySize, $candidateMeta);
 
             if ($matchedUserIds === null) {
                 return null;
@@ -95,15 +111,33 @@ class MatchmakingService
         });
     }
 
+    private function resolvePoolForUser(User $user, bool $trustedOnlyRequested): string
+    {
+        if ($user->isLowTrust()) {
+            return MatchQueue::POOL_LOW;
+        }
+
+        if ($trustedOnlyRequested && $user->isTrusted()) {
+            return MatchQueue::POOL_TRUSTED_ONLY;
+        }
+
+        return MatchQueue::POOL_STANDARD;
+    }
+
     /**
      * Find a conflict-free squad of size $lobbySize containing $anchorUserId where
-     * no two players have blocked one another.
+     * no two players have blocked one another and all reputation pool constraints hold.
      *
      * @param  list<int>  $orderedCandidateIds
+     * @param  array<int, array{pool: string, score: int}>  $candidateMeta
      * @return ?list<int>
      */
-    private function findCompatibleGroup(int $anchorUserId, array $orderedCandidateIds, int $lobbySize): ?array
-    {
+    private function findCompatibleGroup(
+        int $anchorUserId,
+        array $orderedCandidateIds,
+        int $lobbySize,
+        array $candidateMeta
+    ): ?array {
         if (count($orderedCandidateIds) < $lobbySize) {
             return null;
         }
@@ -113,16 +147,35 @@ class MatchmakingService
             ->whereIn('blocked_id', $orderedCandidateIds)
             ->get(['blocker_id', 'blocked_id']);
 
-        /** @var array<int, array<int, bool>> $blockedMap */
-        $blockedMap = [];
+        /** @var array<int, array<int, bool>> $incompatibleMap */
+        $incompatibleMap = [];
         foreach ($blocks as $block) {
-            $blockedMap[(int) $block->blocker_id][(int) $block->blocked_id] = true;
-            $blockedMap[(int) $block->blocked_id][(int) $block->blocker_id] = true;
+            $incompatibleMap[(int) $block->blocker_id][(int) $block->blocked_id] = true;
+            $incompatibleMap[(int) $block->blocked_id][(int) $block->blocker_id] = true;
+        }
+
+        // Enforce pairwise reputation pool compatibility:
+        // - Low Trust pool only matches with Low Trust pool
+        // - Any player queued as trusted_only requires every squadmate to have reputation >= 75
+        $count = count($orderedCandidateIds);
+        for ($i = 0; $i < $count; $i++) {
+            $a = $orderedCandidateIds[$i];
+            $metaA = $candidateMeta[$a];
+
+            for ($j = $i + 1; $j < $count; $j++) {
+                $b = $orderedCandidateIds[$j];
+                $metaB = $candidateMeta[$b];
+
+                if (! $this->arePoolsCompatible($metaA, $metaB)) {
+                    $incompatibleMap[$a][$b] = true;
+                    $incompatibleMap[$b][$a] = true;
+                }
+            }
         }
 
         $others = array_values(array_filter(
             $orderedCandidateIds,
-            static fn (int $id): bool => $id !== $anchorUserId && empty($blockedMap[$anchorUserId][$id])
+            static fn (int $id): bool => $id !== $anchorUserId && empty($incompatibleMap[$anchorUserId][$id])
         ));
 
         if (count($others) < $lobbySize - 1) {
@@ -131,11 +184,35 @@ class MatchmakingService
 
         $selected = [$anchorUserId];
 
-        if ($this->searchCompatibleSquad($selected, $others, 0, $lobbySize, $blockedMap)) {
+        if ($this->searchCompatibleSquad($selected, $others, 0, $lobbySize, $incompatibleMap)) {
             return $selected;
         }
 
         return null;
+    }
+
+    /**
+     * @param  array{pool: string, score: int}  $a
+     * @param  array{pool: string, score: int}  $b
+     */
+    private function arePoolsCompatible(array $a, array $b): bool
+    {
+        $aLow = $a['pool'] === MatchQueue::POOL_LOW || $a['score'] <= User::TIER_LOW_TRUST_MAX;
+        $bLow = $b['pool'] === MatchQueue::POOL_LOW || $b['score'] <= User::TIER_LOW_TRUST_MAX;
+
+        if ($aLow || $bLow) {
+            return $aLow && $bLow;
+        }
+
+        if ($a['pool'] === MatchQueue::POOL_TRUSTED_ONLY && $b['score'] <= User::TIER_GOOD_MAX) {
+            return false;
+        }
+
+        if ($b['pool'] === MatchQueue::POOL_TRUSTED_ONLY && $a['score'] <= User::TIER_GOOD_MAX) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

@@ -14,6 +14,10 @@ const tabStore = useTabStore();
 
 defineProps({
     recentReputationEvents: { type: Array, default: () => [] },
+    feedbackSummary: {
+        type: Object,
+        default: () => ({ positive_count: 0, negative_count: 0, total_count: 0, positive_rate: null, top_tags: [] }),
+    },
 });
 
 const user = computed(() => page.props.auth.user);
@@ -100,6 +104,21 @@ const openChat = (conv) => {
                 <span class="font-mono text-xl font-black text-blue-500">
                     {{ queueStore.formatTime(queueStore.timeElapsed) }}
                 </span>
+            </section>
+
+            <section
+                v-if="repTier === 'low_trust'"
+                class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/35 text-xs space-y-1.5"
+            >
+                <p class="font-black uppercase tracking-wider text-[10px] text-amber-500">
+                    {{ t('reputation.low_trust_banner_title') }}
+                </p>
+                <p class="text-app-text leading-relaxed">
+                    {{ t('reputation.low_trust_banner_desc') }}
+                </p>
+                <p class="text-[11px] text-app-muted">
+                    {{ t('reputation.low_trust_banner_recovery') }}
+                </p>
             </section>
 
             <section
@@ -220,6 +239,48 @@ const openChat = (conv) => {
                     </button>
                 </div>
             </section>
+            <section
+                v-if="feedbackSummary.total_count > 0"
+                class="bg-app-surface p-6 rounded-2xl border border-app-border shadow-sm space-y-4"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-bold text-app-text">{{ t('feedback.summary_title') }}</h2>
+                        <p class="text-[11px] text-app-muted mt-0.5">{{ t('feedback.summary_anonymous_hint') }}</p>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs font-black">
+                        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-500 font-mono">
+                            +{{ feedbackSummary.positive_count }}
+                        </span>
+                        <span class="px-2.5 py-1 rounded-lg bg-red-500/15 text-red-500 font-mono">
+                            -{{ feedbackSummary.negative_count }}
+                        </span>
+                        <span
+                            v-if="feedbackSummary.positive_rate !== null"
+                            class="px-2.5 py-1 rounded-lg bg-blue-500/15 text-blue-500 font-mono"
+                        >
+                            {{ feedbackSummary.positive_rate }}%
+                        </span>
+                    </div>
+                </div>
+
+                <div v-if="feedbackSummary.top_tags?.length > 0" class="flex flex-wrap gap-2">
+                    <span
+                        v-for="item in feedbackSummary.top_tags"
+                        :key="item.tag"
+                        :class="[
+                            'px-2.5 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1.5',
+                            item.sentiment === 'positive'
+                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
+                                : 'bg-red-500/10 border-red-500/30 text-red-400',
+                        ]"
+                    >
+                        <span>{{ t(`feedback.tags.${item.tag}`) }}</span>
+                        <span class="font-mono text-[10px] opacity-80">×{{ item.count }}</span>
+                    </span>
+                </div>
+            </section>
+
             <section
                 v-if="recentReputationEvents.length > 0"
                 class="bg-app-surface p-6 rounded-2xl border border-app-border shadow-sm space-y-3"

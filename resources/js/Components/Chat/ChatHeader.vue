@@ -31,8 +31,11 @@ watch(
     },
 );
 
+const isLowTrust = computed(() => page.props.auth?.user?.reputation_tier === 'low_trust');
+
 const canRename = computed(
     () =>
+        !isLowTrust.value &&
         !['private', 'report'].includes(props.conversation.type) &&
         !props.conversation.is_locked,
 );

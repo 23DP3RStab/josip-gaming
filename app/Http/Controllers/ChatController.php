@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateConversationRequest;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
+use App\Models\UserFeedback;
 use App\Services\ConversationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -208,12 +209,47 @@ class ChatController extends Controller
             }
         }
 
+        $isFeedbackEligible = in_array($conversation->type, [Conversation::TYPE_LOBBY, Conversation::TYPE_GROUP], true);
+        $myConvFeedback = collect();
+        $recentCooldownByRecipient = collect();
+
+        if ($isFeedbackEligible) {
+            $otherIds = $users->pluck('id')->reject(fn (int $id) => $id === $viewer->id)->values()->all();
+
+            if (count($otherIds) > 0) {
+                $myConvFeedback = UserFeedback::query()
+                    ->where('giver_id', $viewer->id)
+                    ->where('conversation_id', $conversation->id)
+                    ->whereIn('recipient_id', $otherIds)
+                    ->get()
+                    ->keyBy('recipient_id');
+
+                $recentCooldownByRecipient = UserFeedback::query()
+                    ->where('giver_id', $viewer->id)
+                    ->whereIn('recipient_id', $otherIds)
+                    ->where('created_at', '>=', now()->subDays(UserFeedback::COOLDOWN_DAYS))
+                    ->where(function ($q) use ($conversation) {
+                        $q->whereNull('conversation_id')
+                            ->orWhere('conversation_id', '!=', $conversation->id);
+                    })
+                    ->latest('created_at')
+                    ->get()
+                    ->unique('recipient_id')
+                    ->keyBy('recipient_id');
+            }
+        }
+
+        $viewerRow = $users->firstWhere('id', $viewer->id);
+
         return [
             'id' => $conversation->id,
             'type' => $conversation->type,
             'status' => $conversation->status,
             'game_name' => $displayName,
+            'created_at' => $conversation->created_at?->toIso8601String(),
             'expires_at' => $conversation->expires_at?->toIso8601String(),
+            'feedback_prompt_dismissed' => $viewerRow?->pivot?->feedback_prompt_dismissed_at !== null,
+            'feedback_leave_min_minutes' => UserFeedback::PROMPT_LEAVE_MIN_MINUTES,
             'is_expired' => $conversation->isExpired(),
             'is_closed' => $conversation->isClosed(),
             'is_locked' => $conversation->isLocked(),
@@ -221,15 +257,28 @@ class ChatController extends Controller
             'blocked_by_me' => $blockedByMe,
             'other_user_id' => $otherPrivateUserId,
             'report' => $reportData,
-            'users' => $users->map(fn (User $u) => [
-                'id' => $u->id,
-                'name' => $u->name,
-                'role' => $u->role,
-                'status' => $u->effectiveStatus(),
-                'reputation_score' => (int) ($u->reputation_score ?? User::REPUTATION_DEFAULT),
-                'reputation_tier' => $u->reputationTier(),
-                'is_blocked' => in_array($u->id, $myBlockedIds, true),
-            ])->values(),
+            'users' => $users->map(function (User $u) use ($myBlockedIds, $myConvFeedback, $recentCooldownByRecipient): array {
+                /** @var ?UserFeedback $existingFb */
+                $existingFb = $myConvFeedback->get($u->id);
+                /** @var ?UserFeedback $cooldownFb */
+                $cooldownFb = $existingFb ? null : $recentCooldownByRecipient->get($u->id);
+
+                return [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'role' => $u->role,
+                    'status' => $u->effectiveStatus(),
+                    'reputation_score' => (int) ($u->reputation_score ?? User::REPUTATION_DEFAULT),
+                    'reputation_tier' => $u->reputationTier(),
+                    'is_blocked' => in_array($u->id, $myBlockedIds, true),
+                    'my_feedback' => $existingFb ? [
+                        'rating' => $existingFb->rating,
+                        'tags' => $existingFb->tags ?? [],
+                        'comment' => $existingFb->comment ?? '',
+                    ] : null,
+                    'feedback_cooldown_until' => $cooldownFb?->created_at?->copy()->addDays(UserFeedback::COOLDOWN_DAYS)->toIso8601String(),
+                ];
+            })->values(),
         ];
     }
 

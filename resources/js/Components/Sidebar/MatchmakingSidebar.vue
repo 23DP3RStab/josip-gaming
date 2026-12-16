@@ -27,12 +27,22 @@ const languages = [
 
 const allLobbySizes = [2, 3, 5];
 
+const isTrusted = computed(() => props.user?.reputation_tier === 'trusted');
+const isLowTrust = computed(() => props.user?.reputation_tier === 'low_trust');
+
 const queueForm = ref({
     game_account_id: props.activeQueue?.game_account_id ?? props.gameAccounts[0]?.id ?? '',
     mood: props.activeQueue?.mood ?? 'casual',
     mic_required: props.activeQueue?.mic_required ?? false,
     language: props.activeQueue?.language ?? 'en',
     lobby_size: props.activeQueue?.lobby_size ?? 2,
+    trusted_only: props.activeQueue?.reputation_pool === 'trusted_only',
+});
+
+watch(isTrusted, (trusted) => {
+    if (!trusted) {
+        queueForm.value.trusted_only = false;
+    }
 });
 
 watch(
@@ -55,6 +65,7 @@ watch(
         queueForm.value.mic_required = Boolean(queue.mic_required);
         queueForm.value.language = queue.language;
         queueForm.value.lobby_size = queue.lobby_size;
+        queueForm.value.trusted_only = queue.reputation_pool === 'trusted_only';
     },
     { immediate: true },
 );
@@ -216,7 +227,7 @@ const toggleQueue = () => {
                     </span>
                 </div>
 
-                <div v-if="selectedAccount || activeQueue" class="p-2.5 rounded-xl bg-app-bg border border-app-border text-xs space-y-0.5">
+                <div v-if="selectedAccount || activeQueue" class="p-2.5 rounded-xl bg-app-bg border border-app-border text-xs space-y-1">
                     <p class="font-bold text-app-text truncate">
                         {{ activeQueue?.game_name || selectedAccount?.game?.name }}
                     </p>
@@ -224,6 +235,18 @@ const toggleQueue = () => {
                         {{ activeQueue?.rank_name || selectedAccount?.rank?.name }} ·
                         {{ t(`sidebar.lobby_sizes.${queueForm.lobby_size}`) }}
                     </p>
+                    <span
+                        v-if="activeQueue?.reputation_pool === 'trusted_only' || queueForm.trusted_only"
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 text-[10px] font-black uppercase"
+                    >
+                        {{ t('reputation.pool_trusted_only_badge') }}
+                    </span>
+                    <span
+                        v-else-if="activeQueue?.reputation_pool === 'low' || isLowTrust"
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/15 text-red-500 text-[10px] font-black uppercase"
+                    >
+                        {{ t('reputation.pool_low_badge') }}
+                    </span>
                 </div>
 
                 <button
@@ -322,6 +345,36 @@ const toggleQueue = () => {
                                 class="rounded bg-app-bg border-app-border text-blue-600 focus:ring-blue-500"
                             />
                         </label>
+
+                        <div
+                            v-if="isLowTrust"
+                            class="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-[11px] text-red-400 space-y-0.5"
+                        >
+                            <p class="font-black uppercase text-[10px] text-red-500">
+                                {{ t('reputation.pool_low_badge') }}
+                            </p>
+                            <p class="leading-snug text-app-muted">
+                                {{ t('reputation.pool_low_sidebar_hint') }}
+                            </p>
+                        </div>
+
+                        <label
+                            v-else-if="isTrusted"
+                            class="flex items-center justify-between p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 cursor-pointer select-none"
+                        >
+                            <span class="text-[11px] font-bold text-emerald-500">
+                                {{ t('reputation.pool_trusted_only_toggle') }}
+                            </span>
+                            <input
+                                v-model="queueForm.trusted_only"
+                                type="checkbox"
+                                class="rounded bg-app-bg border-emerald-500/50 text-emerald-600 focus:ring-emerald-500"
+                            />
+                        </label>
+
+                        <p v-else class="text-[10px] text-app-muted/80 leading-snug pt-0.5">
+                            {{ t('reputation.pool_trusted_locked_hint') }}
+                        </p>
                     </div>
 
                     <button

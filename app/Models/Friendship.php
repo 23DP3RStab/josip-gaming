@@ -14,6 +14,8 @@ class Friendship extends Model
 
     public const STATUS_ACCEPTED = 'accepted';
 
+    public const LOW_TRUST_DAILY_REQUEST_LIMIT = 3;
+
     protected $fillable = [
         'user_id',
         'friend_id',
