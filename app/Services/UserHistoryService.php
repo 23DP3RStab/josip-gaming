@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ModerationAction;
 use App\Models\Report;
+use App\Models\ReputationEvent;
 use App\Models\User;
 
 class UserHistoryService
@@ -133,12 +134,31 @@ class UserHistoryService
             ->sortByDesc('occurred_at')
             ->values();
 
+        $reputationEvents = $user->reputationEvents()
+            ->with('actor:id,name')
+            ->latest('id')
+            ->limit(50)
+            ->get()
+            ->map(fn (ReputationEvent $ev) => [
+                'id' => $ev->id,
+                'type' => $ev->type,
+                'delta' => $ev->delta,
+                'score_after' => $ev->score_after,
+                'reason' => $ev->reason,
+                'report_id' => $ev->report_id,
+                'actor' => $ev->actor?->only(['id', 'name']),
+                'created_at' => $ev->created_at?->toIso8601String(),
+            ])
+            ->values();
+
         return [
             'targetUser' => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
+                'reputation_score' => (int) ($user->reputation_score ?? User::REPUTATION_DEFAULT),
+                'reputation_tier' => $user->reputationTier(),
                 'is_banned' => $user->isBanned(),
                 'is_permanently_banned' => (bool) $user->is_permanently_banned,
                 'banned_until' => $user->banned_until?->toIso8601String(),
@@ -146,6 +166,9 @@ class UserHistoryService
                 'is_muted' => $user->isMuted(),
                 'muted_until' => $user->muted_until?->toIso8601String(),
                 'mute_reason' => $user->mute_reason,
+                'is_report_banned' => $user->isReportBanned(),
+                'report_banned_until' => $user->report_banned_until?->toIso8601String(),
+                'report_ban_reason' => $user->report_ban_reason,
                 'warnings_count' => $user->warnings_count,
                 'game_accounts_count' => $user->game_accounts_count,
                 'conversations_count' => $user->conversations_count,
@@ -153,6 +176,7 @@ class UserHistoryService
             ],
             'summary' => $summary,
             'timeline' => $sortedTimeline,
+            'reputationEvents' => $reputationEvents,
         ];
     }
 }

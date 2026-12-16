@@ -1,6 +1,6 @@
 <script setup>
-import { watch } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+import { computed, watch } from 'vue';
+import { useForm, usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import Modal from '@/Components/Modal.vue';
 import DangerButton from '@/Components/DangerButton.vue';
@@ -8,6 +8,13 @@ import SecondaryButton from '@/Components/SecondaryButton.vue';
 import InputError from '@/Components/InputError.vue';
 
 const { t } = useI18n();
+const page = usePage();
+
+const reportBan = computed(() => page.props.auth?.reportBan || null);
+const reportBanUntilFormatted = computed(() => {
+    if (!reportBan.value?.until) return '';
+    return new Date(reportBan.value.until).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+});
 
 const props = defineProps({
     show: { type: Boolean, default: false },
@@ -64,6 +71,23 @@ const submit = () => {
             </div>
 
             <div
+                v-if="reportBan"
+                class="p-3.5 rounded-xl bg-red-500/10 border border-red-500/35 text-xs text-red-400 space-y-1"
+            >
+                <p class="font-black uppercase text-[10px] text-red-500">
+                    {{ t('reputation.report_ban_active_title') }}
+                </p>
+                <p class="text-app-text">
+                    {{
+                        t('reputation.report_ban_notice', {
+                            until: reportBanUntilFormatted,
+                            reason: reportBan.reason || '',
+                        })
+                    }}
+                </p>
+            </div>
+
+            <div
                 v-if="reportedMessage"
                 class="p-3 rounded-xl bg-red-500/10 border border-red-500/30 space-y-1"
             >
@@ -107,7 +131,7 @@ const submit = () => {
                 <SecondaryButton type="button" @click="emit('close')">
                     {{ t('common.cancel') }}
                 </SecondaryButton>
-                <DangerButton type="submit" :disabled="form.processing">
+                <DangerButton type="submit" :disabled="form.processing || Boolean(reportBan)">
                     {{ t('chat.submit_report') }}
                 </DangerButton>
             </div>

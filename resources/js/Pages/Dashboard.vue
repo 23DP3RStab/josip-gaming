@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { Head, Link, usePage, router } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import ReputationBadge from '@/Components/ReputationBadge.vue';
 import { useQueueStore } from '@/Stores/queueStore';
 import { useTabStore } from '@/Stores/tabStore';
 
@@ -11,12 +12,32 @@ const page = usePage();
 const queueStore = useQueueStore();
 const tabStore = useTabStore();
 
+defineProps({
+    recentReputationEvents: { type: Array, default: () => [] },
+});
+
 const user = computed(() => page.props.auth.user);
 const gameAccounts = computed(() => page.props.auth.gameAccounts || []);
 const friends = computed(() => page.props.auth.friends || []);
 const conversations = computed(() => page.props.auth.conversations || []);
 const activeLobby = computed(() => page.props.auth.activeLobby || null);
 const activeQueue = computed(() => page.props.auth.activeQueue || null);
+const reportBan = computed(() => page.props.auth.reportBan || null);
+
+const repScore = computed(() => user.value?.reputation_score ?? 50);
+const repTier = computed(() => user.value?.reputation_tier || 'good');
+
+const repBarColor = computed(() => {
+    if (repTier.value === 'trusted') return 'bg-emerald-500';
+    if (repTier.value === 'good') return 'bg-blue-500';
+    if (repTier.value === 'cautious') return 'bg-amber-500';
+    return 'bg-red-500';
+});
+
+const formatDateTime = (iso) => {
+    if (!iso) return '';
+    return new Date(iso).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+};
 
 const openChat = (conv) => {
     tabStore.addTab(conv);
@@ -81,7 +102,43 @@ const openChat = (conv) => {
                 </span>
             </section>
 
-            <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <section
+                v-if="reportBan"
+                class="p-4 rounded-2xl bg-red-500/10 border border-red-500/35 flex flex-wrap gap-3 items-center justify-between text-xs text-red-400"
+            >
+                <div class="space-y-0.5">
+                    <p class="font-black uppercase tracking-wider text-[10px] text-red-500">
+                        {{ t('reputation.report_ban_active_title') }}
+                    </p>
+                    <p class="font-medium text-app-text">
+                        {{
+                            t('reputation.report_ban_notice', {
+                                until: formatDateTime(reportBan.until),
+                                reason: reportBan.reason || '',
+                            })
+                        }}
+                    </p>
+                </div>
+            </section>
+
+            <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-app-surface p-5 rounded-2xl border border-app-border shadow-sm space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-[10px] font-black uppercase tracking-widest text-app-muted">
+                            {{ t('reputation.label') }}
+                        </p>
+                        <ReputationBadge :score="repScore" :tier="repTier" size="sm" show-label />
+                    </div>
+                    <div class="h-2 w-full rounded-full bg-app-bg border border-app-border overflow-hidden">
+                        <div
+                            :class="['h-full rounded-full transition-all duration-300', repBarColor]"
+                            :style="{ width: `${Math.max(0, Math.min(100, repScore))}%` }"
+                        />
+                    </div>
+                    <p class="text-[11px] text-app-muted">
+                        {{ t(`reputation.tier_hints.${repTier}`) }}
+                    </p>
+                </div>
                 <div class="bg-app-surface p-5 rounded-2xl border border-app-border shadow-sm">
                     <p class="text-[10px] font-black uppercase tracking-widest text-app-muted">
                         {{ t('dashboard.stats.game_accounts') }}
@@ -161,6 +218,45 @@ const openChat = (conv) => {
                             class="w-2.5 h-2.5 shrink-0 bg-blue-500 rounded-full animate-pulse"
                         />
                     </button>
+                </div>
+            </section>
+            <section
+                v-if="recentReputationEvents.length > 0"
+                class="bg-app-surface p-6 rounded-2xl border border-app-border shadow-sm space-y-3"
+            >
+                <h2 class="text-base font-bold text-app-text">{{ t('reputation.recent_activity') }}</h2>
+                <div class="divide-y divide-app-border">
+                    <div
+                        v-for="ev in recentReputationEvents"
+                        :key="ev.id"
+                        class="py-2.5 flex items-center justify-between gap-3 text-xs"
+                    >
+                        <div class="min-w-0">
+                            <p class="font-bold text-app-text">
+                                {{ t(`reputation.events.${ev.type}`) }}
+                            </p>
+                            <p v-if="ev.reason" class="text-[11px] text-app-muted truncate">
+                                {{ ev.reason }}
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0 text-right">
+                            <span
+                                :class="[
+                                    'font-mono font-black px-2 py-0.5 rounded-md',
+                                    ev.delta > 0
+                                        ? 'bg-emerald-500/15 text-emerald-500'
+                                        : ev.delta < 0
+                                          ? 'bg-red-500/15 text-red-500'
+                                          : 'bg-app-bg text-app-muted',
+                                ]"
+                            >
+                                {{ ev.delta > 0 ? `+${ev.delta}` : ev.delta }}
+                            </span>
+                            <span class="font-mono text-[11px] text-app-muted w-9">
+                                → {{ ev.score_after }}
+                            </span>
+                        </div>
+                    </div>
                 </div>
             </section>
         </div>

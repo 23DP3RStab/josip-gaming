@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Conversation;
 use App\Models\Friendship;
 use App\Models\Game;
+use App\Models\User;
 use App\Services\ConversationService;
 use App\Services\SessionService;
 use Illuminate\Http\Request;
@@ -55,6 +56,8 @@ class HandleInertiaRequests extends Middleware
                 'user' => [
                     ...$user->only(['id', 'name', 'email', 'role', 'status']),
                     'effective_status' => $user->effectiveStatus(),
+                    'reputation_score' => (int) ($user->reputation_score ?? User::REPUTATION_DEFAULT),
+                    'reputation_tier' => $user->reputationTier(),
                 ],
                 'role' => $user->role,
                 'activeSessionsCount' => $this->sessionService->countActiveSessions($user),
@@ -62,6 +65,10 @@ class HandleInertiaRequests extends Middleware
                 'mute' => $user->isMuted() ? [
                     'until' => $user->muted_until?->toIso8601String(),
                     'reason' => $user->mute_reason,
+                ] : null,
+                'reportBan' => $user->isReportBanned() ? [
+                    'until' => $user->report_banned_until?->toIso8601String(),
+                    'reason' => $user->report_ban_reason,
                 ] : null,
                 'unacknowledgedWarnings' => $user->warnings()
                     ->unacknowledged()
@@ -72,6 +79,7 @@ class HandleInertiaRequests extends Middleware
                 'activeLobby' => $sidebar['activeLobby'],
                 'conversations' => $sidebar['conversations'],
                 'reportChats' => $sidebar['reportChats'],
+                'reportChatsTotal' => $sidebar['reportChatsTotal'],
                 'activeQueue' => $activeQueue ? [
                     'id' => $activeQueue->id,
                     'game_account_id' => $activeQueue->game_account_id,

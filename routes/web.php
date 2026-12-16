@@ -75,6 +75,9 @@ Route::middleware(['auth', 'not-banned'])->group(function () {
         Route::post('/users/{user}/ban', [AdminUserController::class, 'ban'])->name('user.ban');
         Route::post('/users/{user}/unban', [AdminUserController::class, 'unban'])->name('user.unban');
         Route::post('/users/{user}/unmute', [AdminUserController::class, 'unmute'])->name('user.unmute');
+        Route::post('/users/{user}/reputation', [AdminUserController::class, 'adjustReputation'])->name('user.reputation');
+        Route::post('/users/{user}/report-ban', [AdminUserController::class, 'reportBan'])->name('user.report-ban');
+        Route::post('/users/{user}/report-unban', [AdminUserController::class, 'liftReportBan'])->name('user.report-unban');
 
         Route::post('/games', [AdminGameController::class, 'store'])->name('games.store');
         Route::delete('/games/{game}', [AdminGameController::class, 'destroy'])->name('games.destroy');

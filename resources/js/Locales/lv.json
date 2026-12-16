@@ -33,7 +33,10 @@
         "add_short": "Pievienot",
         "message_friend": "Rakstīt",
         "no_open_tabs": "Nav atvērtu čata cilņu",
-        "match_found_toast": "Spēle atrasta! Pievienojas {game}..."
+        "match_found_toast": "Spēle atrasta! Pievienojas {game}...",
+        "show_more_reports": "Rādīt vēl {count}",
+        "show_less_reports": "Rādīt mazāk",
+        "view_all_reports_admin": "Skatīt visus {count} Admin panelī"
     },
     "dashboard": {
         "title": "Sākums",
@@ -296,7 +299,9 @@
                 "temp_ban": "Pagaidu Bloķēšana",
                 "perm_ban": "Neatgriezeniska Bloķēšana",
                 "unmute": "Liegums Noņemts",
-                "unban": "Atbloķēts"
+                "unban": "Atbloķēts",
+                "report_ban": "Ziņošana Apturēta",
+                "report_unban": "Ziņošana Atjaunota"
             }
         }
     },
@@ -371,5 +376,49 @@
         "logout_others_title": "Izrakstīt Visas Citas Ierīces",
         "logout_others_desc": "Ievadi savu paroli, lai izrakstītu visas pārējās pārlūka sesijas un atceltu 'Palikt pieslēgtam' sīkdatnes citās ierīcēs.",
         "driver_warning": "Datubāzes sesijas šajā vidē nav ieslēgtas, tāpēc tiek rādīta tikai pašreizējā sesija."
+    },
+    "reputation": {
+        "label": "Reputācija",
+        "tiers": {
+            "low_trust": "Zema Uzticamība",
+            "cautious": "Piesardzīgs",
+            "good": "Labs Statuss",
+            "trusted": "Uzticams"
+        },
+        "tier_hints": {
+            "low_trust": "Ierobežots statuss (0–24). Izvairies no sodiem un viltus ziņojumiem, lai atjaunotu reputāciju.",
+            "cautious": "Zem vidējā statusa (25–49). Sasniedz 50 Labam Statusam.",
+            "good": "Normāls statuss (50–74). Sasniedz 75, lai iegūtu Uzticama spēlētāja statusu.",
+            "trusted": "Priekšzīmīgs statuss (75–100). Uzticams kopienas dalībnieks."
+        },
+        "recent_activity": "Pēdējās Reputācijas Izmaiņas",
+        "events": {
+            "report_upheld": "Apstiprināts Ziņojums",
+            "fake_report": "Sods par Viltus Ziņojumu",
+            "penalty_warning": "Moderatora Brīdinājums",
+            "penalty_mute": "Čata Lieguma Sods",
+            "penalty_temp_ban": "Pagaidu Bloķēšanas Sods",
+            "penalty_perm_ban": "Pastāvīgas Bloķēšanas Sods",
+            "admin_adjustment": "Admina Reputācijas Korekcija"
+        },
+        "report_ban_active_title": "Ziņošana Apturēta",
+        "report_ban_notice": "Tu nevari iesniegt ziņojumus līdz {until}. {reason}",
+        "report_ban_optional_label": "Ziņotāja Ierobežojums (Neobligāti)",
+        "report_ban_optional_hint": "Atstāj Automātiski (2 viltus ziņojumi 30 dienās = 7d, 3+ = 30d) vai izvēlies manuālu ilgumu.",
+        "report_ban_auto": "Automātiski",
+        "report_banned_badge": "Ziņošana Liegta",
+        "report_ban_action": "Apturēt Ziņošanu",
+        "report_ban_form_title": "Apturēt Ziņošanu lietotājam {name}",
+        "report_ban_reason_placeholder": "Iemesls ziņošanas tiesību apturēšanai...",
+        "apply_report_ban": "Apturēt Ziņošanu",
+        "lift_report_ban": "Atjaunot Ziņošanu",
+        "lift_report_ban_short": "Atļaut Ziņot",
+        "admin_section_title": "Reputācijas Statuss un Korekcija",
+        "adjust_delta": "Izmaiņa (-50 līdz +50)",
+        "adjust_reason": "Iemesls",
+        "adjust_reason_placeholder": "Korekcijas iemesls...",
+        "apply_adjustment": "Piemērot",
+        "ledger_title": "Reputācijas Žurnāls",
+        "ledger_empty": "Vēl nav reģistrētu reputācijas izmaiņu."
     }
 }

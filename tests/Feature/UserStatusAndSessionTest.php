@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\Conversation;
 use App\Models\User;
 use App\Services\SessionService;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -156,4 +158,130 @@ test('user can list database sessions, revoke a single other session, and log ou
     $this->assertDatabaseMissing('sessions', ['id' => 'other-device-2']);
     $this->assertDatabaseHas('sessions', ['id' => $currentId]);
     $this->assertDatabaseHas('sessions', ['id' => 'someone-elses-session']);
+});
+
+test('login without stay logged in sets a session-only cookie and forgets stale recaller cookies', function () {
+    config()->set('session.driver', 'database');
+
+    $user = User::factory()->create([
+        'password' => bcrypt('secret-pass'),
+        'remember_token' => null,
+    ]);
+    $recallerName = Auth::guard('web')->getRecallerName();
+
+    $response = $this->post(route('login'), [
+        'email' => $user->email,
+        'password' => 'secret-pass',
+        'remember' => false,
+    ]);
+
+    $response->assertRedirect(route('dashboard', absolute: false));
+
+    $sessionCookie = $response->getCookie(config('session.cookie'), false);
+    expect($sessionCookie)->not->toBeNull();
+    expect($sessionCookie->getExpiresTime())->toBe(0);
+
+    $recallerCookie = $response->getCookie($recallerName, false);
+    expect($recallerCookie)->not->toBeNull();
+    expect($recallerCookie->getExpiresTime())->toBeLessThan(time());
+    expect($user->fresh()->remember_token)->toBeNull();
+});
+
+test('login with stay logged in sets a 30-day remember cookie and normal logout keeps other devices token intact', function () {
+    config()->set('session.driver', 'database');
+
+    $user = User::factory()->create(['password' => bcrypt('secret-pass')]);
+    $recallerName = Auth::guard('web')->getRecallerName();
+
+    $loginResponse = $this->post(route('login'), [
+        'email' => $user->email,
+        'password' => 'secret-pass',
+        'remember' => true,
+    ]);
+
+    $loginResponse->assertRedirect(route('dashboard', absolute: false));
+
+    $recallerCookie = $loginResponse->getCookie($recallerName, false);
+    expect($recallerCookie)->not->toBeNull();
+    $secondsUntilExpiry = $recallerCookie->getExpiresTime() - time();
+    expect($secondsUntilExpiry)->toBeGreaterThan(29 * 86400);
+    expect($secondsUntilExpiry)->toBeLessThan(31 * 86400);
+
+    $originalToken = $user->fresh()->remember_token;
+    expect($originalToken)->not->toBeNull();
+
+    $cookieName = config('session.cookie');
+    $sessionCookie = $loginResponse->getCookie($cookieName, false);
+
+    $logoutResponse = $this->withUnencryptedCookies([
+        $cookieName => $sessionCookie->getValue(),
+        $recallerName => $recallerCookie->getValue(),
+    ])->post(route('logout'));
+
+    $logoutResponse->assertRedirect('/');
+    $this->assertGuest();
+    expect($user->fresh()->remember_token)->toBe($originalToken);
+});
+
+test('background poll endpoints do not re-emit unchanged session cookies and reject cleared cookies', function () {
+    config()->set('session.driver', 'database');
+
+    $user = User::factory()->create(['password' => bcrypt('secret-pass')]);
+    $conversation = Conversation::create([
+        'type' => Conversation::TYPE_LOBBY,
+        'game_name' => 'Valorant',
+        'status' => Conversation::STATUS_ACTIVE,
+        'expires_at' => now()->addHours(12),
+    ]);
+    $conversation->users()->attach($user->id);
+
+    $loginResponse = $this->post(route('login'), [
+        'email' => $user->email,
+        'password' => 'secret-pass',
+    ]);
+    $loginResponse->assertRedirect(route('dashboard', absolute: false));
+
+    $cookieName = config('session.cookie');
+    $sessionCookie = $loginResponse->getCookie($cookieName, false);
+    $xsrfCookie = $loginResponse->getCookie('XSRF-TOKEN', false);
+    $cookies = [
+        $cookieName => $sessionCookie->getValue(),
+        'XSRF-TOKEN' => $xsrfCookie->getValue(),
+    ];
+
+    // Queue poll omits unchanged session & XSRF Set-Cookie headers
+    $queuePoll = $this->withCredentials()->withUnencryptedCookies($cookies)->getJson(route('queue.status'));
+    $queuePoll->assertOk();
+    expect($queuePoll->getCookie($cookieName, false))->toBeNull();
+    expect($queuePoll->getCookie('XSRF-TOKEN', false))->toBeNull();
+
+    // Chat poll omits unchanged session & XSRF Set-Cookie headers
+    $chatPoll = $this->withCredentials()->withUnencryptedCookies($cookies)->getJson(route('chat.poll', $conversation));
+    $chatPoll->assertOk();
+    expect($chatPoll->getCookie($cookieName, false))->toBeNull();
+    expect($chatPoll->getCookie('XSRF-TOKEN', false))->toBeNull();
+
+    // Normal full page navigation still emits session cookie normally
+    $normalPage = $this->withUnencryptedCookies($cookies)->get(route('dashboard'));
+    $normalPage->assertOk();
+    expect($normalPage->getCookie($cookieName, false))->not->toBeNull();
+    $inertiaVersion = $normalPage->inertiaPage()['version'] ?? '';
+
+    // Global 3s Inertia auth reload omits unchanged session & XSRF Set-Cookie headers
+    $authPoll = $this->withUnencryptedCookies($cookies)
+        ->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => (string) $inertiaVersion,
+            'X-Inertia-Partial-Component' => 'Dashboard',
+            'X-Inertia-Partial-Data' => 'auth',
+        ])
+        ->get(route('dashboard'));
+    $authPoll->assertOk();
+    expect($authPoll->getCookie($cookieName, false))->toBeNull();
+    expect($authPoll->getCookie('XSRF-TOKEN', false))->toBeNull();
+
+    // Without session cookie (cleared in browser), polls reject with 401
+    auth()->logout();
+    $this->withCredentials(false)->getJson(route('queue.status'))->assertUnauthorized();
+    $this->withCredentials(false)->getJson(route('chat.poll', $conversation))->assertUnauthorized();
 });

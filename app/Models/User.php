@@ -32,6 +32,26 @@ class User extends Authenticatable
 
     public const PRESENCE_TIMEOUT_MINUTES = 2;
 
+    public const REPUTATION_MIN = 0;
+
+    public const REPUTATION_MAX = 100;
+
+    public const REPUTATION_DEFAULT = 50;
+
+    public const TIER_LOW_TRUST = 'low_trust';
+
+    public const TIER_CAUTIOUS = 'cautious';
+
+    public const TIER_GOOD = 'good';
+
+    public const TIER_TRUSTED = 'trusted';
+
+    public const TIER_LOW_TRUST_MAX = 24;
+
+    public const TIER_CAUTIOUS_MAX = 49;
+
+    public const TIER_GOOD_MAX = 74;
+
     protected $fillable = [
         'name',
         'email',
@@ -39,11 +59,14 @@ class User extends Authenticatable
         'role',
         'status',
         'last_seen_at',
+        'reputation_score',
         'banned_until',
         'ban_reason',
         'is_permanently_banned',
         'muted_until',
         'mute_reason',
+        'report_banned_until',
+        'report_ban_reason',
     ];
 
     protected $hidden = [
@@ -57,10 +80,62 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'last_seen_at' => 'datetime',
+            'reputation_score' => 'integer',
             'banned_until' => 'datetime',
             'is_permanently_banned' => 'boolean',
             'muted_until' => 'datetime',
+            'report_banned_until' => 'datetime',
         ];
+    }
+
+    public function reputationTier(): string
+    {
+        $score = (int) ($this->reputation_score ?? self::REPUTATION_DEFAULT);
+
+        if ($score <= self::TIER_LOW_TRUST_MAX) {
+            return self::TIER_LOW_TRUST;
+        }
+
+        if ($score <= self::TIER_CAUTIOUS_MAX) {
+            return self::TIER_CAUTIOUS;
+        }
+
+        if ($score <= self::TIER_GOOD_MAX) {
+            return self::TIER_GOOD;
+        }
+
+        return self::TIER_TRUSTED;
+    }
+
+    public function isLowTrust(): bool
+    {
+        return $this->reputationTier() === self::TIER_LOW_TRUST;
+    }
+
+    public function isTrusted(): bool
+    {
+        return $this->reputationTier() === self::TIER_TRUSTED;
+    }
+
+    public function isReportBanned(): bool
+    {
+        return $this->report_banned_until !== null && $this->report_banned_until->isFuture();
+    }
+
+    public function reportBan(int $days, string $reason): void
+    {
+        $this->update([
+            'report_banned_until' => now()->addDays($days),
+            'report_ban_reason' => $reason,
+        ]);
+    }
+
+    public function unbanReports(): void
+    {
+        $this->update([
+            'report_banned_until' => null,
+            'report_ban_reason' => null,
+        ]);
     }
 
     public function effectiveStatus(): string
@@ -206,6 +281,11 @@ class User extends Authenticatable
         return $this->hasMany(ModerationAction::class);
     }
 
+    public function reputationEvents(): HasMany
+    {
+        return $this->hasMany(ReputationEvent::class);
+    }
+
     public function blocks(): HasMany
     {
         return $this->hasMany(UserBlock::class, 'blocker_id');
@@ -293,7 +373,7 @@ class User extends Authenticatable
     }
 
     /**
-     * @return Collection<int, array{id: int, name: string, status: string}>
+     * @return Collection<int, array{id: int, name: string, status: string, reputation_score: int, reputation_tier: string}>
      */
     public function getFriendsList(): Collection
     {
@@ -305,7 +385,7 @@ class User extends Authenticatable
                 $query->where('user_id', $this->id)
                     ->orWhere('friend_id', $this->id);
             })
-            ->with(['user:id,name,status,last_seen_at', 'friend:id,name,status,last_seen_at'])
+            ->with(['user:id,name,status,last_seen_at,reputation_score', 'friend:id,name,status,last_seen_at,reputation_score'])
             ->get()
             ->map(function (Friendship $friendship) use ($blockedIds) {
                 $friend = $friendship->user_id === $this->id
@@ -320,6 +400,8 @@ class User extends Authenticatable
                     'id' => $friend->id,
                     'name' => $friend->name,
                     'status' => $friend->effectiveStatus(),
+                    'reputation_score' => (int) ($friend->reputation_score ?? self::REPUTATION_DEFAULT),
+                    'reputation_tier' => $friend->reputationTier(),
                 ];
             })
             ->filter()

@@ -22,6 +22,10 @@ class ModerationAction extends Model
 
     public const ACTION_UNBAN = 'unban';
 
+    public const ACTION_REPORT_BAN = 'report_ban';
+
+    public const ACTION_REPORT_UNBAN = 'report_unban';
+
     public const PENALTY_ACTIONS = [
         self::ACTION_WARNING,
         self::ACTION_MUTE,

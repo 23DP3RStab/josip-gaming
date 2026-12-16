@@ -4,6 +4,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import { useDebounceFn } from '@/Composables/useDebounce';
 import BanUserModal from '@/Components/Modals/BanUserModal.vue';
+import ReputationBadge from '@/Components/ReputationBadge.vue';
 
 const { t } = useI18n();
 const page = usePage();
@@ -42,6 +43,10 @@ const unmute = (userId) => {
     router.post(route('admin.user.unmute', userId), {}, { preserveScroll: true });
 };
 
+const liftReportBan = (userId) => {
+    router.post(route('admin.user.report-unban', userId), {}, { preserveScroll: true });
+};
+
 const formatPageLabel = (label) => {
     if (label.includes('Previous')) return t('common.previous');
     if (label.includes('Next')) return t('common.next');
@@ -71,6 +76,13 @@ const formatPageLabel = (label) => {
                                 <span class="ml-1">{{ sortIndicator('name') }}</span>
                             </th>
                             <th class="p-4">{{ t('admin.users.role_col') }}</th>
+                            <th
+                                class="p-4 cursor-pointer hover:text-app-text select-none"
+                                @click="emit('sort-change', 'reputation_score')"
+                            >
+                                {{ t('reputation.label') }}
+                                <span class="ml-1">{{ sortIndicator('reputation_score') }}</span>
+                            </th>
                             <th class="p-4">{{ t('admin.users.status_col') }}</th>
                             <th
                                 class="p-4 cursor-pointer hover:text-app-text select-none"
@@ -84,7 +96,7 @@ const formatPageLabel = (label) => {
                     </thead>
                     <tbody class="divide-y divide-app-border text-sm">
                         <tr v-if="!users.data?.length">
-                            <td colspan="5" class="p-8 text-center text-app-muted italic">
+                            <td colspan="6" class="p-8 text-center text-app-muted italic">
                                 {{ t('admin.users.no_users') }}
                             </td>
                         </tr>
@@ -110,6 +122,14 @@ const formatPageLabel = (label) => {
                                 {{ user.role }}
                             </td>
                             <td class="p-4">
+                                <ReputationBadge
+                                    :score="user.reputation_score ?? 50"
+                                    :tier="user.reputation_tier"
+                                    size="sm"
+                                    show-label
+                                />
+                            </td>
+                            <td class="p-4">
                                 <div class="flex flex-wrap items-center gap-1.5">
                                     <span
                                         v-if="user.is_banned"
@@ -132,6 +152,13 @@ const formatPageLabel = (label) => {
                                         class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500"
                                     >
                                         {{ t('admin.users.active') }}
+                                    </span>
+
+                                    <span
+                                        v-if="user.is_report_banned"
+                                        class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400"
+                                    >
+                                        {{ t('reputation.report_banned_badge') }}
                                     </span>
 
                                     <span
@@ -160,6 +187,14 @@ const formatPageLabel = (label) => {
                                     @click="toggleRole(user.id)"
                                 >
                                     {{ t('admin.users.role') }}
+                                </button>
+                                <button
+                                    v-if="user.is_report_banned"
+                                    type="button"
+                                    class="text-[10px] text-rose-400 hover:text-rose-300 underline uppercase font-bold"
+                                    @click="liftReportBan(user.id)"
+                                >
+                                    {{ t('reputation.lift_report_ban_short') }}
                                 </button>
                                 <button
                                     v-if="user.is_muted"

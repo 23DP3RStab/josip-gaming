@@ -18,6 +18,7 @@ const user = computed(() => page.props.auth.user);
 const gameAccounts = computed(() => page.props.auth.gameAccounts || []);
 const conversations = computed(() => page.props.auth.conversations || []);
 const reportChats = computed(() => page.props.auth.reportChats || []);
+const reportChatsTotal = computed(() => page.props.auth.reportChatsTotal ?? reportChats.value.length);
 const activeLobby = computed(() => page.props.auth.activeLobby || null);
 const activeQueue = computed(() => page.props.auth.activeQueue || null);
 const friends = computed(() => page.props.auth.friends || []);
@@ -93,6 +94,7 @@ usePolling(() => {
             :active-lobby="activeLobby"
             :conversations="conversations"
             :report-chats="reportChats"
+            :report-chats-total="reportChatsTotal"
             :friends="friends"
             :pending-requests="pendingRequests"
             :active-sessions-count="activeSessionsCount"

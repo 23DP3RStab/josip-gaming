@@ -7,6 +7,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -33,13 +34,17 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
+        if (! $request->boolean('remember')) {
+            Cookie::queue(Cookie::forget(Auth::guard('web')->getRecallerName()));
+        }
+
         $request->user()?->forceFill(['last_seen_at' => now()])->save();
 
         return redirect()->intended(route('dashboard', absolute: false));
     }
 
     /**
-     * Destroy an authenticated session.
+     * Destroy an authenticated session on the current device only.
      */
     public function destroy(Request $request): RedirectResponse
     {
@@ -48,7 +53,7 @@ class AuthenticatedSessionController extends Controller
             $user->forceFill(['last_seen_at' => null])->save();
         }
 
-        Auth::guard('web')->logout();
+        Auth::guard('web')->logoutCurrentDevice();
 
         $request->session()->invalidate();
 

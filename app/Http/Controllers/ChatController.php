@@ -173,6 +173,7 @@ class ChatController extends Controller
             'users.role',
             'users.status',
             'users.last_seen_at',
+            'users.reputation_score',
         ]);
         $myBlockedIds = $viewer->blocks()->pluck('blocked_id')->all();
         $displayName = $conversation->game_name;
@@ -225,6 +226,8 @@ class ChatController extends Controller
                 'name' => $u->name,
                 'role' => $u->role,
                 'status' => $u->effectiveStatus(),
+                'reputation_score' => (int) ($u->reputation_score ?? User::REPUTATION_DEFAULT),
+                'reputation_tier' => $u->reputationTier(),
                 'is_blocked' => in_array($u->id, $myBlockedIds, true),
             ])->values(),
         ];

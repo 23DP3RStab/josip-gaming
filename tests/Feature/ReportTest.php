@@ -261,3 +261,49 @@ test('report chats appear in reportChats separately from regular conversations a
         ->get(route('dashboard'))
         ->assertInertia(fn ($page) => $page->has('auth.reportChats', 0));
 });
+
+test('admin sidebar caps reportChats at 10 while exposing full reportChatsTotal and keeping active ticket', function () {
+    $reporter = User::factory()->create();
+    $target = User::factory()->create();
+    $admin = User::factory()->admin()->create();
+
+    $reports = [];
+    for ($i = 0; $i < 12; $i++) {
+        $this->travel($i)->seconds();
+        $this->actingAs($reporter)->post(route('report.store'), [
+            'reported_id' => $target->id,
+            'reason' => "Incident #{$i}",
+        ]);
+        $reports[] = Report::latest('id')->firstOrFail();
+    }
+    $this->travelBack();
+
+    // Admin sees 10 capped reportChats in sidebar, with true total = 12
+    $this->actingAs($admin)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('auth.reportChats', 10)
+            ->where('auth.reportChatsTotal', 12)
+        );
+
+    // Viewing the oldest report keeps it present in the 10-item admin sidebar list
+    $oldestReport = $reports[0];
+    $this->actingAs($admin)
+        ->get(route('chat.show', $oldestReport->reportConversation))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('auth.reportChats', 10)
+            ->where('auth.reportChatsTotal', 12)
+            ->where('auth.reportChats.9.report_id', $oldestReport->id)
+        );
+
+    // Reporter sees all 12 of their own undismissed reports
+    $this->actingAs($reporter)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('auth.reportChats', 12)
+            ->where('auth.reportChatsTotal', 12)
+        );
+});

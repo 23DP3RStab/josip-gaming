@@ -35,8 +35,9 @@ const toggleEvidence = (key) => {
 
 const dotClass = (item) => {
     if (item.category === 'penalty') {
-        if (['unban', 'unmute'].includes(item.action)) return 'bg-emerald-500';
+        if (['unban', 'unmute', 'report_unban'].includes(item.action)) return 'bg-emerald-500';
         if (['perm_ban', 'temp_ban'].includes(item.action)) return 'bg-red-500';
+        if (item.action === 'report_ban') return 'bg-rose-500';
         if (item.action === 'mute') return 'bg-orange-400';
         return 'bg-amber-500';
     }
@@ -46,8 +47,9 @@ const dotClass = (item) => {
 
 const categoryBadgeClass = (item) => {
     if (item.category === 'penalty') {
-        if (['unban', 'unmute'].includes(item.action)) return 'bg-emerald-500/15 text-emerald-500';
+        if (['unban', 'unmute', 'report_unban'].includes(item.action)) return 'bg-emerald-500/15 text-emerald-500';
         if (['perm_ban', 'temp_ban'].includes(item.action)) return 'bg-red-500/15 text-red-500';
+        if (item.action === 'report_ban') return 'bg-rose-500/15 text-rose-400';
         if (item.action === 'mute') return 'bg-orange-500/15 text-orange-400';
         return 'bg-amber-500/15 text-amber-500';
     }

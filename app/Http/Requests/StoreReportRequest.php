@@ -43,6 +43,17 @@ class StoreReportRequest extends FormRequest
                 }
 
                 $user = $this->user();
+
+                if ($user->isReportBanned()) {
+                    $until = $user->report_banned_until?->format('Y-m-d H:i') ?? '';
+                    $validator->errors()->add(
+                        'reason',
+                        "Your ability to submit reports is suspended until {$until}."
+                    );
+
+                    return;
+                }
+
                 $conversationId = $this->filled('conversation_id') ? $this->integer('conversation_id') : null;
                 $messageId = $this->filled('reported_message_id') ? $this->integer('reported_message_id') : null;
 

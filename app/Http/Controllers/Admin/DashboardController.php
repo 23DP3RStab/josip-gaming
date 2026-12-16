@@ -14,7 +14,7 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    private const ALLOWED_SORT_COLUMNS = ['name', 'email', 'role', 'created_at'];
+    private const ALLOWED_SORT_COLUMNS = ['name', 'email', 'role', 'reputation_score', 'created_at'];
 
     private const ALLOWED_SORT_DIRECTIONS = ['asc', 'desc'];
 
@@ -54,6 +54,8 @@ class DashboardController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
+                'reputation_score' => (int) ($user->reputation_score ?? User::REPUTATION_DEFAULT),
+                'reputation_tier' => $user->reputationTier(),
                 'is_banned' => $user->isBanned(),
                 'is_permanently_banned' => (bool) $user->is_permanently_banned,
                 'banned_until' => $user->banned_until?->toIso8601String(),
@@ -61,6 +63,9 @@ class DashboardController extends Controller
                 'is_muted' => $user->isMuted(),
                 'muted_until' => $user->muted_until?->toIso8601String(),
                 'mute_reason' => $user->mute_reason,
+                'is_report_banned' => $user->isReportBanned(),
+                'report_banned_until' => $user->report_banned_until?->toIso8601String(),
+                'report_ban_reason' => $user->report_ban_reason,
                 'warnings_count' => $user->warnings_count,
                 'game_accounts_count' => $user->game_accounts_count,
                 'conversations_count' => $user->conversations_count,
@@ -68,7 +73,7 @@ class DashboardController extends Controller
             ]);
 
         $reportsQuery = Report::query()->with([
-            'reporter:id,name',
+            'reporter:id,name,role,reputation_score,report_banned_until',
             'reported' => fn ($q) => $q->withCount(['reportsReceived', 'warnings']),
             'resolver:id,name',
             'conversation:id',
@@ -112,12 +117,21 @@ class DashboardController extends Controller
                 'has_live_conversation' => $report->conversation_id !== null && $report->conversation !== null,
                 'report_conversation_id' => $report->report_conversation_id,
                 'has_unread_chat' => $hasUnreadChat,
-                'reporter' => $report->reporter?->only(['id', 'name']),
+                'reporter' => $report->reporter ? [
+                    'id' => $report->reporter->id,
+                    'name' => $report->reporter->name,
+                    'role' => $report->reporter->role,
+                    'reputation_score' => (int) ($report->reporter->reputation_score ?? User::REPUTATION_DEFAULT),
+                    'reputation_tier' => $report->reporter->reputationTier(),
+                    'is_report_banned' => $report->reporter->isReportBanned(),
+                ] : null,
                 'resolver' => $report->resolver?->only(['id', 'name']),
                 'reported' => $reported ? [
                     'id' => $reported->id,
                     'name' => $reported->name,
                     'role' => $reported->role,
+                    'reputation_score' => (int) ($reported->reputation_score ?? User::REPUTATION_DEFAULT),
+                    'reputation_tier' => $reported->reputationTier(),
                     'is_banned' => $reported->isBanned(),
                     'is_permanently_banned' => (bool) $reported->is_permanently_banned,
                     'is_muted' => $reported->isMuted(),

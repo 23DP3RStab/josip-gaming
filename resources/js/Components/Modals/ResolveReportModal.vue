@@ -8,6 +8,7 @@ import DangerButton from '@/Components/DangerButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import InputError from '@/Components/InputError.vue';
 import EvidenceViewer from '@/Components/Admin/EvidenceViewer.vue';
+import ReputationBadge from '@/Components/ReputationBadge.vue';
 
 const { t } = useI18n();
 
@@ -22,6 +23,7 @@ const form = useForm({
     action: 'dismissed',
     duration_hours: 24,
     duration_days: 7,
+    report_ban_days: null,
     punishment_reason: '',
     reporter_message: '',
     resolution_note: '',
@@ -29,8 +31,10 @@ const form = useForm({
 
 const mutePresets = [1, 6, 24, 72, 168];
 const banPresets = [1, 3, 7, 14, 30];
+const reportBanPresets = [1, 7, 14, 30, 90];
 
 const targetIsAdmin = computed(() => props.report?.reported?.role === 'admin');
+const reporterIsAdmin = computed(() => props.report?.reporter?.role === 'admin');
 const isPunishment = computed(() => !['dismissed', 'fake_report'].includes(form.action));
 const isSevere = computed(() => ['temp_ban', 'perm_ban'].includes(form.action));
 
@@ -52,6 +56,7 @@ watch(
             form.action = 'dismissed';
             form.duration_hours = 24;
             form.duration_days = 7;
+            form.report_ban_days = null;
             form.punishment_reason = props.report.reason || '';
         }
     },
@@ -83,8 +88,8 @@ const submit = () => {
                             {{ t('admin.reports.resolve_modal_title') }}
                         </h2>
                     </div>
-                    <p class="text-xs text-app-muted mt-1">
-                        {{ t('admin.reports.target') }}
+                    <p class="text-xs text-app-muted mt-1 flex flex-wrap items-center gap-1.5">
+                        <span>{{ t('admin.reports.target') }}</span>
                         <Link
                             v-if="report.reported"
                             :href="route('admin.users.show', report.reported.id)"
@@ -92,7 +97,13 @@ const submit = () => {
                         >
                             {{ report.reported.name }}
                         </Link>
-                        · {{ t('admin.reports.reported_by') }}
+                        <ReputationBadge
+                            v-if="report.reported"
+                            :score="report.reported.reputation_score ?? 50"
+                            :tier="report.reported.reputation_tier"
+                            size="xs"
+                        />
+                        <span>· {{ t('admin.reports.reported_by') }}</span>
                         <Link
                             v-if="report.reporter"
                             :href="route('admin.users.show', report.reporter.id)"
@@ -100,6 +111,12 @@ const submit = () => {
                         >
                             {{ report.reporter.name }}
                         </Link>
+                        <ReputationBadge
+                            v-if="report.reporter"
+                            :score="report.reporter.reputation_score ?? 50"
+                            :tier="report.reporter.reputation_tier"
+                            size="xs"
+                        />
                     </p>
                 </div>
             </div>
@@ -171,6 +188,47 @@ const submit = () => {
                     </button>
                 </div>
                 <InputError :message="form.errors.action" />
+            </div>
+
+            <div
+                v-if="form.action === 'fake_report' && !reporterIsAdmin"
+                class="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 space-y-2"
+            >
+                <label class="block text-[10px] font-black uppercase text-rose-400">
+                    {{ t('reputation.report_ban_optional_label') }}
+                </label>
+                <p class="text-[11px] text-app-muted">
+                    {{ t('reputation.report_ban_optional_hint') }}
+                </p>
+                <div class="flex flex-wrap gap-1.5">
+                    <button
+                        type="button"
+                        :class="[
+                            'px-2.5 py-1 rounded-lg text-[11px] font-bold border transition',
+                            form.report_ban_days === null || form.report_ban_days === ''
+                                ? 'bg-blue-600 text-white border-blue-600'
+                                : 'bg-app-bg text-app-muted border-app-border hover:text-app-text',
+                        ]"
+                        @click="form.report_ban_days = null"
+                    >
+                        {{ t('reputation.report_ban_auto') }}
+                    </button>
+                    <button
+                        v-for="days in reportBanPresets"
+                        :key="days"
+                        type="button"
+                        :class="[
+                            'px-2.5 py-1 rounded-lg text-[11px] font-bold border transition',
+                            form.report_ban_days === days
+                                ? 'bg-rose-600 text-white border-rose-600'
+                                : 'bg-app-bg text-app-muted border-app-border hover:text-app-text',
+                        ]"
+                        @click="form.report_ban_days = days"
+                    >
+                        {{ days }}d
+                    </button>
+                </div>
+                <InputError :message="form.errors.report_ban_days" />
             </div>
 
             <div v-if="form.action === 'mute'" class="space-y-2">

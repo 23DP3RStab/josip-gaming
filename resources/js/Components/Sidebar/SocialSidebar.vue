@@ -6,6 +6,7 @@ import { useTabStore } from '@/Stores/tabStore';
 import { useQueueStore } from '@/Stores/queueStore';
 import PlayerSearch from './PlayerSearch.vue';
 import UserStatusDot from '@/Components/UserStatusDot.vue';
+import ReputationBadge from '@/Components/ReputationBadge.vue';
 import ConfirmModal from '@/Components/Modals/ConfirmModal.vue';
 
 const { t } = useI18n();
@@ -17,11 +18,14 @@ const props = defineProps({
     activeLobby: { type: Object, default: null },
     conversations: { type: Array, default: () => [] },
     reportChats: { type: Array, default: () => [] },
+    reportChatsTotal: { type: Number, default: 0 },
     friends: { type: Array, default: () => [] },
     pendingRequests: { type: Array, default: () => [] },
     activeSessionsCount: { type: Number, default: 1 },
 });
 
+const DEFAULT_VISIBLE_REPORTS = 3;
+const reportsExpanded = ref(false);
 const statusMenuOpen = ref(false);
 const statusMenuRef = ref(null);
 const blockTarget = ref(null);
@@ -91,6 +95,40 @@ const confirmBlockFriend = () => {
 };
 
 const isCurrentChat = (id) => route().current('chat.show', { conversation: id });
+
+const totalReportsBadge = computed(() =>
+    Math.max(props.reportChatsTotal || 0, props.reportChats.length),
+);
+
+const displayedReportChats = computed(() => {
+    if (reportsExpanded.value || props.reportChats.length <= DEFAULT_VISIBLE_REPORTS) {
+        return props.reportChats;
+    }
+
+    const top = props.reportChats.slice(0, DEFAULT_VISIBLE_REPORTS);
+    const activeHidden = props.reportChats
+        .slice(DEFAULT_VISIBLE_REPORTS)
+        .find((rc) => isCurrentChat(rc.id));
+
+    if (activeHidden) {
+        return [...top.slice(0, DEFAULT_VISIBLE_REPORTS - 1), activeHidden];
+    }
+
+    return top;
+});
+
+const hiddenReportChats = computed(() => {
+    const shownIds = new Set(displayedReportChats.value.map((rc) => rc.id));
+    return props.reportChats.filter((rc) => !shownIds.has(rc.id));
+});
+
+const hasHiddenUnreadReports = computed(() =>
+    hiddenReportChats.value.some((rc) => rc.has_unread),
+);
+
+const hasOverflowBeyondSidebarCap = computed(
+    () => props.user?.role === 'admin' && totalReportsBadge.value > props.reportChats.length,
+);
 
 const openConversation = (conv) => {
     tabStore.addTab(conv);
@@ -171,12 +209,12 @@ const logout = () => {
                         {{ t('sidebar.report_chats') }}
                     </p>
                     <span class="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-500">
-                        {{ reportChats.length }}
+                        {{ totalReportsBadge }}
                     </span>
                 </div>
                 <div class="space-y-1.5">
                     <div
-                        v-for="rc in reportChats"
+                        v-for="rc in displayedReportChats"
                         :key="rc.id"
                         :class="[
                             'p-2.5 rounded-xl border cursor-pointer transition flex justify-between items-center gap-2',
@@ -207,6 +245,54 @@ const logout = () => {
                         </div>
                         <span v-if="rc.has_unread" :class="unreadDotClass" />
                     </div>
+                </div>
+
+                <div
+                    v-if="reportChats.length > DEFAULT_VISIBLE_REPORTS || hasOverflowBeyondSidebarCap"
+                    class="mt-2 space-y-1.5"
+                >
+                    <button
+                        v-if="reportChats.length > DEFAULT_VISIBLE_REPORTS"
+                        type="button"
+                        class="w-full py-1.5 px-2.5 rounded-xl bg-app-surface/70 hover:bg-app-surface border border-app-border text-[11px] font-bold text-app-muted hover:text-app-text transition flex items-center justify-between gap-2"
+                        @click="reportsExpanded = !reportsExpanded"
+                    >
+                        <span class="inline-flex items-center gap-1.5">
+                            <span>
+                                {{
+                                    reportsExpanded
+                                        ? t('sidebar.show_less_reports')
+                                        : t('sidebar.show_more_reports', { count: hiddenReportChats.length })
+                                }}
+                            </span>
+                            <span
+                                v-if="!reportsExpanded && hasHiddenUnreadReports"
+                                :class="unreadDotClass"
+                            />
+                        </span>
+                        <svg
+                            :class="['w-3.5 h-3.5 transition-transform', reportsExpanded ? 'rotate-180' : '']"
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                        >
+                            <path
+                                fill-rule="evenodd"
+                                d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
+                                clip-rule="evenodd"
+                            />
+                        </svg>
+                    </button>
+
+                    <Link
+                        v-if="hasOverflowBeyondSidebarCap"
+                        :href="route('admin.dashboard', { tab: 'reports' })"
+                        class="w-full py-1.5 px-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/30 text-[11px] font-bold text-amber-500 transition flex items-center justify-between gap-1.5"
+                    >
+                        <span class="truncate">
+                            {{ t('sidebar.view_all_reports_admin', { count: totalReportsBadge }) }}
+                        </span>
+                        <span aria-hidden="true">→</span>
+                    </Link>
                 </div>
             </section>
 
@@ -318,6 +404,11 @@ const logout = () => {
                             >
                                 {{ friend.name }}
                             </span>
+                            <ReputationBadge
+                                :score="friend.reputation_score ?? 50"
+                                :tier="friend.reputation_tier"
+                                size="xs"
+                            />
                         </div>
                         <div class="flex items-center gap-0.5 shrink-0">
                             <button
@@ -419,7 +510,14 @@ const logout = () => {
                     </span>
                 </div>
                 <div class="leading-tight min-w-0">
-                    <p class="text-xs font-bold text-app-text truncate">{{ user.name }}</p>
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <p class="text-xs font-bold text-app-text truncate">{{ user.name }}</p>
+                        <ReputationBadge
+                            :score="user.reputation_score ?? 50"
+                            :tier="user.reputation_tier"
+                            size="xs"
+                        />
+                    </div>
                     <p :class="['text-[10px] font-bold uppercase tracking-wider truncate', statusTextColor]">
                         {{ t(`status.${currentStatus}`) }}
                     </p>

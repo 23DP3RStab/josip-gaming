@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 class ConversationService
 {
+    public const SIDEBAR_ADMIN_REPORT_LIMIT = 10;
+
     public function expireOverdueLobbies(): int
     {
         return Conversation::query()
@@ -107,7 +109,8 @@ class ConversationService
      * @return array{
      *     activeLobby: ?array<string, mixed>,
      *     conversations: Collection<int, array<string, mixed>>,
-     *     reportChats: Collection<int, array<string, mixed>>
+     *     reportChats: Collection<int, array<string, mixed>>,
+     *     reportChatsTotal: int
      * }
      */
     public function getSidebarConversations(User $user, ?int $currentConversationId = null): array
@@ -153,19 +156,20 @@ class ConversationService
             ->values();
 
         $activeLobby = $all->firstWhere('type', Conversation::TYPE_LOBBY);
-        $reportChats = $this->getSidebarReportChats($user, $currentConversationId);
+        $reportData = $this->getSidebarReportChats($user, $currentConversationId);
 
         return [
             'activeLobby' => $activeLobby,
             'conversations' => $all,
-            'reportChats' => $reportChats,
+            'reportChats' => $reportData['items'],
+            'reportChatsTotal' => $reportData['total'],
         ];
     }
 
     /**
-     * @return Collection<int, array<string, mixed>>
+     * @return array{items: Collection<int, array<string, mixed>>, total: int}
      */
-    private function getSidebarReportChats(User $user, ?int $currentConversationId = null): Collection
+    private function getSidebarReportChats(User $user, ?int $currentConversationId = null): array
     {
         $query = Report::query()
             ->whereNotNull('report_conversation_id')
@@ -189,7 +193,7 @@ class ConversationService
                 ->whereNull('reporter_dismissed_at');
         }
 
-        return $query->get()
+        $sorted = $query->get()
             ->filter(fn (Report $report) => $report->reportConversation !== null)
             ->unique('report_conversation_id')
             ->map(function (Report $report) use ($user, $currentConversationId): array {
@@ -223,5 +227,29 @@ class ConversationService
                 fn (array $a, array $b) => strcmp((string) $b['latest_message_at'], (string) $a['latest_message_at']),
             ])
             ->values();
+
+        $total = $sorted->count();
+
+        if ($user->isAdmin() && $total > self::SIDEBAR_ADMIN_REPORT_LIMIT) {
+            $items = $sorted->take(self::SIDEBAR_ADMIN_REPORT_LIMIT)->values();
+
+            if ($currentConversationId !== null && ! $items->contains('id', $currentConversationId)) {
+                $activeItem = $sorted->firstWhere('id', $currentConversationId);
+                if ($activeItem !== null) {
+                    $items->pop();
+                    $items->push($activeItem);
+                }
+            }
+
+            return [
+                'items' => $items->values(),
+                'total' => $total,
+            ];
+        }
+
+        return [
+            'items' => $sorted,
+            'total' => $total,
+        ];
     }
 }

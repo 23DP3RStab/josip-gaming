@@ -6,6 +6,7 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\ModerationAction;
 use App\Models\Report;
+use App\Models\ReputationEvent;
 use App\Models\User;
 use App\Models\UserWarning;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,10 @@ use Illuminate\Validation\ValidationException;
 
 class ReportService
 {
+    public function __construct(
+        private readonly ReputationService $reputationService
+    ) {}
+
     private const OUTCOME_LABELS = [
         Report::ACTION_DISMISSED => 'Dismissed (no action taken)',
         Report::ACTION_FAKE_REPORT => 'Dismissed (false report)',
@@ -173,6 +178,46 @@ class ReportService
                 'resolved_at' => now(),
             ]);
 
+            $reporter = $report->reporter;
+            if ($reporter) {
+                if (in_array($action, Report::PENALTY_ACTIONS, true)) {
+                    $this->reputationService->adjust(
+                        $reporter,
+                        ReputationService::DELTA_REPORT_UPHELD,
+                        ReputationEvent::TYPE_REPORT_UPHELD,
+                        $admin,
+                        $report,
+                        "Upheld report #{$report->id}"
+                    );
+                } elseif ($action === Report::ACTION_FAKE_REPORT) {
+                    $this->reputationService->adjust(
+                        $reporter,
+                        ReputationService::DELTA_FAKE_REPORT,
+                        ReputationEvent::TYPE_FAKE_REPORT,
+                        $admin,
+                        $report,
+                        "False report #{$report->id}"
+                    );
+
+                    $manualReportBanDays = isset($validated['report_ban_days'])
+                        ? (int) $validated['report_ban_days']
+                        : null;
+
+                    if ($manualReportBanDays !== null && $manualReportBanDays > 0 && ! $reporter->isAdmin()) {
+                        $banReason = $reporterMessage ?: "False report #{$report->id}";
+                        $this->reputationService->applyReportBan(
+                            $reporter,
+                            $manualReportBanDays,
+                            $banReason,
+                            $admin,
+                            $report
+                        );
+                    } else {
+                        $this->reputationService->applyAutoReportBanIfNeeded($reporter, $admin, $report);
+                    }
+                }
+            }
+
             $conversation = $report->reportConversation;
             if ($conversation) {
                 $conversation->users()->syncWithoutDetaching([
@@ -283,6 +328,15 @@ class ReportService
             'action' => ModerationAction::ACTION_WARNING,
             'reason' => $reason,
         ]);
+
+        $this->reputationService->adjust(
+            $reported,
+            ReputationService::DELTA_WARNING,
+            ReputationEvent::TYPE_PENALTY_WARNING,
+            $admin,
+            $report,
+            $reason
+        );
     }
 
     private function issueMute(User $reported, User $admin, Report $report, int $hours, string $reason): void
@@ -297,6 +351,15 @@ class ReportService
             'duration_hours' => $hours,
             'reason' => $reason,
         ]);
+
+        $this->reputationService->adjust(
+            $reported,
+            ReputationService::DELTA_MUTE,
+            ReputationEvent::TYPE_PENALTY_MUTE,
+            $admin,
+            $report,
+            $reason
+        );
     }
 
     private function issueTempBan(User $reported, User $admin, Report $report, int $days, string $reason): void
@@ -311,6 +374,15 @@ class ReportService
             'duration_days' => $days,
             'reason' => $reason,
         ]);
+
+        $this->reputationService->adjust(
+            $reported,
+            ReputationService::DELTA_TEMP_BAN,
+            ReputationEvent::TYPE_PENALTY_TEMP_BAN,
+            $admin,
+            $report,
+            $reason
+        );
     }
 
     private function issuePermBan(User $reported, User $admin, Report $report, string $reason): void
@@ -324,5 +396,13 @@ class ReportService
             'action' => ModerationAction::ACTION_PERM_BAN,
             'reason' => $reason,
         ]);
+
+        $this->reputationService->dropToZero(
+            $reported,
+            ReputationEvent::TYPE_PENALTY_PERM_BAN,
+            $admin,
+            $report,
+            $reason
+        );
     }
 }

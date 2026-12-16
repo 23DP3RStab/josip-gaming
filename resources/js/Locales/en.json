@@ -33,7 +33,10 @@
         "add_short": "Add",
         "message_friend": "Message",
         "no_open_tabs": "No open chat tabs",
-        "match_found_toast": "Match found! Joining {game}..."
+        "match_found_toast": "Match found! Joining {game}...",
+        "show_more_reports": "Show {count} more",
+        "show_less_reports": "Show less",
+        "view_all_reports_admin": "View all {count} in Admin Panel"
     },
     "dashboard": {
         "title": "Dashboard",
@@ -296,7 +299,9 @@
                 "temp_ban": "Temporary Ban",
                 "perm_ban": "Permanent Ban",
                 "unmute": "Unmuted",
-                "unban": "Unbanned"
+                "unban": "Unbanned",
+                "report_ban": "Reporting Suspended",
+                "report_unban": "Reporting Restored"
             }
         }
     },
@@ -371,5 +376,49 @@
         "logout_others_title": "Log Out All Other Devices",
         "logout_others_desc": "Enter your password to sign out every other browser session and invalidate any 'Stay Logged In' cookies on other devices.",
         "driver_warning": "Database sessions are not enabled in this environment, so only your current session is shown."
+    },
+    "reputation": {
+        "label": "Reputation",
+        "tiers": {
+            "low_trust": "Low Trust",
+            "cautious": "Cautious",
+            "good": "Good Standing",
+            "trusted": "Trusted"
+        },
+        "tier_hints": {
+            "low_trust": "Restricted standing (0–24). Avoid penalties and false reports to recover.",
+            "cautious": "Below average standing (25–49). Reach 50 for Good Standing.",
+            "good": "Normal standing (50–74). Reach 75 to unlock Trusted status.",
+            "trusted": "Exemplary standing (75–100). Trusted community member."
+        },
+        "recent_activity": "Recent Reputation Activity",
+        "events": {
+            "report_upheld": "Report Upheld",
+            "fake_report": "False Report Penalty",
+            "penalty_warning": "Moderator Warning",
+            "penalty_mute": "Chat Mute Penalty",
+            "penalty_temp_ban": "Temporary Ban Penalty",
+            "penalty_perm_ban": "Permanent Ban Penalty",
+            "admin_adjustment": "Admin Reputation Adjustment"
+        },
+        "report_ban_active_title": "Reporting Suspended",
+        "report_ban_notice": "You cannot submit reports until {until}. {reason}",
+        "report_ban_optional_label": "Reporter Restriction (Optional)",
+        "report_ban_optional_hint": "Leave on Auto to apply escalating bans (2 false reports in 30d = 7d, 3+ = 30d), or pick a manual duration.",
+        "report_ban_auto": "Auto (history)",
+        "report_banned_badge": "Report-Banned",
+        "report_ban_action": "Suspend Reports",
+        "report_ban_form_title": "Suspend Reporting for {name}",
+        "report_ban_reason_placeholder": "Reason for suspending report privileges...",
+        "apply_report_ban": "Suspend Reporting",
+        "lift_report_ban": "Restore Reporting",
+        "lift_report_ban_short": "Unban Reports",
+        "admin_section_title": "Reputation Standing & Adjustment",
+        "adjust_delta": "Change (-50 to +50)",
+        "adjust_reason": "Reason",
+        "adjust_reason_placeholder": "Reason for adjustment...",
+        "apply_adjustment": "Apply",
+        "ledger_title": "Reputation Audit Ledger",
+        "ledger_empty": "No reputation changes recorded yet."
     }
 }

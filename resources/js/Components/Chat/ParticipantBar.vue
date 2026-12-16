@@ -1,6 +1,7 @@
 <script setup>
 import { useI18n } from 'vue-i18n';
 import UserStatusDot from '@/Components/UserStatusDot.vue';
+import ReputationBadge from '@/Components/ReputationBadge.vue';
 
 const { t } = useI18n();
 
@@ -23,6 +24,11 @@ const emit = defineEmits(['report-user', 'block-user', 'unblock-user']);
         >
             <UserStatusDot :status="user.status || 'online'" size="xs" />
             <span class="font-medium">{{ user.name }}</span>
+            <ReputationBadge
+                :score="user.reputation_score ?? 50"
+                :tier="user.reputation_tier"
+                size="xs"
+            />
             <span
                 v-if="user.role === 'admin'"
                 class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-500 font-black uppercase text-[9px]"
