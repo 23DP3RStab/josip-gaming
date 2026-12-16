@@ -3,10 +3,12 @@ import { computed, ref, watch } from 'vue';
 import { Link, useForm, router, usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import { useTabStore } from '@/Stores/tabStore';
+import { useToast } from '@/Composables/useToast';
 
 const { t } = useI18n();
 const page = usePage();
 const tabStore = useTabStore();
+const { showToast } = useToast();
 
 const props = defineProps({
     conversation: { type: Object, required: true },
@@ -44,6 +46,40 @@ const canLeaveOrDismiss = computed(() => {
     if (!isReportChat.value) return true;
     return Boolean(props.conversation.report?.can_dismiss);
 });
+
+const partyStarting = ref(false);
+
+const canQueueFromChat = computed(() => {
+    if (!['private', 'group'].includes(props.conversation.type)) return false;
+    if (props.conversation.is_locked || props.conversation.is_blocked_private) return false;
+
+    const memberCount = (props.conversation.users || []).length;
+    if (memberCount < 2 || memberCount > 4) return false;
+
+    const auth = page.props.auth || {};
+    if (auth.activeLobby || auth.activeParty || auth.activeQueue) return false;
+
+    return (auth.gameAccounts || []).some((acc) => (acc.game?.max_party_size ?? 5) >= 3);
+});
+
+const queueTogether = () => {
+    if (!canQueueFromChat.value || partyStarting.value) return;
+    partyStarting.value = true;
+    router.post(
+        route('party.from-chat', props.conversation.id),
+        {},
+        {
+            preserveScroll: true,
+            onError: (errors) => {
+                const msg = Object.values(errors)[0];
+                if (msg) showToast(msg, 'error');
+            },
+            onFinish: () => {
+                partyStarting.value = false;
+            },
+        },
+    );
+};
 
 const saveName = () => {
     nameForm.patch(route('chat.update', props.conversation.id), {
@@ -152,6 +188,22 @@ const voteStay = () => {
             >
                 {{ t('chat.manage_in_admin') }}
             </Link>
+
+            <button
+                v-if="canQueueFromChat"
+                type="button"
+                :disabled="partyStarting"
+                class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold uppercase shadow-sm transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                @click="queueTogether"
+            >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                <span>{{ t('party.queue_together') }}</span>
+            </button>
 
             <button
                 v-if="conversation.type === 'lobby' && !conversation.is_locked"

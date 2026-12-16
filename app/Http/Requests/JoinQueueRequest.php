@@ -31,6 +31,7 @@ class JoinQueueRequest extends FormRequest
             'language' => ['required', 'string', Rule::in(MatchQueue::LANGUAGES)],
             'lobby_size' => ['required', 'integer', Rule::in(MatchQueue::LOBBY_SIZES)],
             'trusted_only' => ['sometimes', 'boolean'],
+            'strict_rank' => ['sometimes', 'boolean'],
         ];
     }
 

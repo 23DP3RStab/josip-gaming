@@ -5,12 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\Friendship;
 use App\Models\User;
 use App\Models\UserBlock;
+use App\Services\PartyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class UserBlockController extends Controller
 {
+    public function __construct(
+        private readonly PartyService $partyService
+    ) {}
+
     public function store(Request $request, User $user): RedirectResponse
     {
         $blocker = $request->user();
@@ -31,6 +36,8 @@ class UserBlockController extends Controller
                     $q->where('user_id', $user->id)->where('friend_id', $blocker->id);
                 })
                 ->delete();
+
+            $this->partyService->handleBlockBetween($blocker, $user);
         });
 
         return back()->with('success', "{$user->name} has been blocked.");

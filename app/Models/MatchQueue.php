@@ -30,6 +30,7 @@ class MatchQueue extends Model
 
     protected $fillable = [
         'user_id',
+        'party_id',
         'game_account_id',
         'game_id',
         'rank_id',
@@ -38,6 +39,7 @@ class MatchQueue extends Model
         'language',
         'lobby_size',
         'reputation_pool',
+        'strict_rank',
     ];
 
     protected function casts(): array
@@ -45,12 +47,18 @@ class MatchQueue extends Model
         return [
             'mic_required' => 'boolean',
             'lobby_size' => 'integer',
+            'strict_rank' => 'boolean',
         ];
     }
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function party(): BelongsTo
+    {
+        return $this->belongsTo(MatchParty::class, 'party_id');
     }
 
     public function gameAccount(): BelongsTo

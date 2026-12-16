@@ -13,6 +13,7 @@ use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\FriendshipController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\MatchmakingController;
+use App\Http\Controllers\PartyController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SessionController;
@@ -44,6 +45,20 @@ Route::middleware(['auth', 'not-banned'])->group(function () {
         Route::get('/status', [MatchmakingController::class, 'status'])->name('status');
         Route::post('/join', [MatchmakingController::class, 'join'])->name('join');
         Route::post('/leave', [MatchmakingController::class, 'leave'])->name('leave');
+    });
+
+    Route::prefix('party')->name('party.')->group(function () {
+        Route::get('/search-players', [PartyController::class, 'searchPlayers'])->name('search-players');
+        Route::post('/invite', [PartyController::class, 'invite'])->name('invite');
+        Route::post('/from-chat/{conversation}', [PartyController::class, 'createFromChat'])->name('from-chat');
+        Route::post('/{party}/accept', [PartyController::class, 'accept'])->name('accept');
+        Route::post('/{party}/decline', [PartyController::class, 'decline'])->name('decline');
+        Route::patch('/filters', [PartyController::class, 'updateFilters'])->name('filters');
+        Route::patch('/account', [PartyController::class, 'updateAccount'])->name('account');
+        Route::post('/ready', [PartyController::class, 'toggleReady'])->name('ready');
+        Route::delete('/members/{user}', [PartyController::class, 'kick'])->name('kick');
+        Route::post('/leave', [PartyController::class, 'leave'])->name('leave');
+        Route::post('/start', [PartyController::class, 'startSearch'])->name('start');
     });
 
     Route::prefix('chat')->name('chat.')->group(function () {

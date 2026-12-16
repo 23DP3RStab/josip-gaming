@@ -8,6 +8,7 @@ use App\Models\Game;
 use App\Models\User;
 use App\Services\ConversationService;
 use App\Services\FeedbackService;
+use App\Services\PartyService;
 use App\Services\SessionService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -19,7 +20,8 @@ class HandleInertiaRequests extends Middleware
     public function __construct(
         private readonly ConversationService $conversationService,
         private readonly SessionService $sessionService,
-        private readonly FeedbackService $feedbackService
+        private readonly FeedbackService $feedbackService,
+        private readonly PartyService $partyService
     ) {}
 
     /**
@@ -50,6 +52,7 @@ class HandleInertiaRequests extends Middleware
 
         $sidebar = $this->conversationService->getSidebarConversations($user, $currentChatId);
         $activeQueue = $user->matchQueue()->with(['game:id,name', 'rank:id,name'])->first();
+        $partyData = $this->partyService->getSidebarPartyData($user);
         $blockedRelationIds = $user->blockedRelationUserIds();
 
         return [
@@ -87,6 +90,7 @@ class HandleInertiaRequests extends Middleware
                 'reportChatsTotal' => $sidebar['reportChatsTotal'],
                 'activeQueue' => $activeQueue ? [
                     'id' => $activeQueue->id,
+                    'party_id' => $activeQueue->party_id,
                     'game_account_id' => $activeQueue->game_account_id,
                     'game_name' => $activeQueue->game?->name,
                     'rank_name' => $activeQueue->rank?->name,
@@ -95,8 +99,11 @@ class HandleInertiaRequests extends Middleware
                     'lobby_size' => $activeQueue->lobby_size,
                     'mic_required' => $activeQueue->mic_required,
                     'reputation_pool' => $activeQueue->reputation_pool,
+                    'strict_rank' => (bool) $activeQueue->strict_rank,
                     'created_at' => $activeQueue->created_at?->toIso8601String(),
                 ] : null,
+                'activeParty' => $partyData['activeParty'],
+                'partyInvites' => $partyData['partyInvites'],
                 'friends' => $user->getFriendsList(),
                 'pendingRequests' => $user->receivedFriendships()
                     ->where('status', Friendship::STATUS_PENDING)

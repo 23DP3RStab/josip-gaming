@@ -269,6 +269,23 @@ class User extends Authenticatable
         return $this->hasOne(MatchQueue::class);
     }
 
+    public function partyMemberships(): HasMany
+    {
+        return $this->hasMany(MatchPartyMember::class);
+    }
+
+    public function activePartyMembership(): HasOne
+    {
+        return $this->hasOne(MatchPartyMember::class)
+            ->where('invite_status', MatchPartyMember::INVITE_ACCEPTED);
+    }
+
+    public function pendingPartyInvites(): HasMany
+    {
+        return $this->hasMany(MatchPartyMember::class)
+            ->where('invite_status', MatchPartyMember::INVITE_INVITED);
+    }
+
     public function sentFriendships(): HasMany
     {
         return $this->hasMany(Friendship::class, 'user_id');

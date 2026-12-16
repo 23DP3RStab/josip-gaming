@@ -5,6 +5,9 @@ import { useI18n } from 'vue-i18n';
 import { useQueueStore } from '@/Stores/queueStore';
 import { useTabStore } from '@/Stores/tabStore';
 import { useToast } from '@/Composables/useToast';
+import PartyInviteBanner from '@/Components/Sidebar/PartyInviteBanner.vue';
+import PartyInvitePicker from '@/Components/Sidebar/PartyInvitePicker.vue';
+import PartyPanel from '@/Components/Sidebar/PartyPanel.vue';
 
 const { t } = useI18n();
 const queueStore = useQueueStore();
@@ -16,6 +19,9 @@ const props = defineProps({
     gameAccounts: { type: Array, default: () => [] },
     activeLobby: { type: Object, default: null },
     activeQueue: { type: Object, default: null },
+    activeParty: { type: Object, default: null },
+    partyInvites: { type: Array, default: () => [] },
+    currentConversation: { type: Object, default: null },
 });
 
 const languages = [
@@ -37,7 +43,11 @@ const queueForm = ref({
     language: props.activeQueue?.language ?? 'en',
     lobby_size: props.activeQueue?.lobby_size ?? 2,
     trusted_only: props.activeQueue?.reputation_pool === 'trusted_only',
+    strict_rank: Boolean(props.activeQueue?.strict_rank ?? false),
 });
+
+const chatPartyError = ref('');
+const chatPartyBusy = ref(false);
 
 watch(isTrusted, (trusted) => {
     if (!trusted) {
@@ -66,6 +76,7 @@ watch(
         queueForm.value.language = queue.language;
         queueForm.value.lobby_size = queue.lobby_size;
         queueForm.value.trusted_only = queue.reputation_pool === 'trusted_only';
+        queueForm.value.strict_rank = Boolean(queue.strict_rank ?? false);
     },
     { immediate: true },
 );
@@ -87,6 +98,59 @@ watch(availableLobbySizes, (sizes) => {
 
 const canStartQueue = computed(
     () => Boolean(props.activeLobby) || queueStore.isInQueue || Boolean(queueForm.value.game_account_id),
+);
+
+const eligibleChatForParty = computed(() => {
+    const conv = props.currentConversation;
+    if (!conv || props.activeLobby || props.activeParty || queueStore.isInQueue) return null;
+    if (!['private', 'group'].includes(conv.type)) return null;
+    if (conv.is_locked || conv.is_blocked_private) return null;
+
+    const count = (conv.users || []).length;
+    if (count < 2 || count > 4) return null;
+
+    if (!selectedAccount.value || (selectedAccount.value.game?.max_party_size ?? 5) < 3) {
+        return null;
+    }
+
+    return conv;
+});
+
+const startPartyFromCurrentChat = () => {
+    if (!eligibleChatForParty.value || chatPartyBusy.value) return;
+    chatPartyBusy.value = true;
+    chatPartyError.value = '';
+
+    router.post(
+        route('party.from-chat', eligibleChatForParty.value.id),
+        {
+            game_account_id: queueForm.value.game_account_id || null,
+            mood: queueForm.value.mood,
+            language: queueForm.value.language,
+            lobby_size: queueForm.value.lobby_size >= 3 ? queueForm.value.lobby_size : 5,
+            mic_required: queueForm.value.mic_required,
+            trusted_only: queueForm.value.trusted_only,
+            strict_rank: queueForm.value.strict_rank,
+        },
+        {
+            preserveScroll: true,
+            onError: (errors) => {
+                chatPartyError.value = Object.values(errors)[0] || '';
+            },
+            onFinish: () => {
+                chatPartyBusy.value = false;
+            },
+        },
+    );
+};
+
+const canStartParty = computed(
+    () =>
+        !props.activeLobby &&
+        !props.activeParty &&
+        !queueStore.isInQueue &&
+        Boolean(selectedAccount.value) &&
+        (selectedAccount.value?.game?.max_party_size ?? 5) >= 3,
 );
 
 const openActiveLobby = () => {
@@ -189,6 +253,42 @@ const toggleQueue = () => {
         </nav>
 
         <div class="flex-1 space-y-4 overflow-y-auto no-scrollbar">
+            <!-- Incoming Party Invites -->
+            <PartyInviteBanner
+                v-if="!activeLobby && !activeParty && !queueStore.isInQueue && partyInvites.length > 0"
+                :invites="partyInvites"
+                :disabled="Boolean(activeLobby || queueStore.isInQueue)"
+            />
+
+            <!-- Contextual Quick Chat Party Launch -->
+            <div
+                v-if="eligibleChatForParty"
+                class="p-3 rounded-2xl bg-indigo-600/10 border border-indigo-500/35 space-y-2 shadow-sm"
+            >
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-black uppercase tracking-widest text-indigo-400">
+                        {{ t('party.active_chat_squad') }}
+                    </span>
+                    <span class="text-[10px] font-mono font-bold text-app-muted">
+                        {{ eligibleChatForParty.users?.length || 0 }} {{ t('party.players_short') }}
+                    </span>
+                </div>
+                <p class="text-xs font-bold text-app-text truncate">
+                    {{ eligibleChatForParty.game_name || t('chat.private_chat') }}
+                </p>
+                <button
+                    type="button"
+                    :disabled="chatPartyBusy"
+                    class="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[11px] uppercase tracking-wider transition disabled:opacity-50"
+                    @click="startPartyFromCurrentChat"
+                >
+                    {{ t('party.queue_with_chat') }}
+                </button>
+                <p v-if="chatPartyError" class="text-[10px] text-red-400 leading-snug">
+                    {{ chatPartyError }}
+                </p>
+            </div>
+
             <!-- Active Lobby Banner -->
             <div
                 v-if="activeLobby"
@@ -211,6 +311,15 @@ const toggleQueue = () => {
                     {{ t('sidebar.in_lobby') }}
                 </button>
             </div>
+
+            <!-- Pre-Made Party Panel -->
+            <PartyPanel
+                v-else-if="activeParty"
+                :party="activeParty"
+                :user="user"
+                :game-accounts="gameAccounts"
+                :active-queue="activeQueue"
+            />
 
             <!-- Searching Queue Panel -->
             <div
@@ -235,18 +344,26 @@ const toggleQueue = () => {
                         {{ activeQueue?.rank_name || selectedAccount?.rank?.name }} ·
                         {{ t(`sidebar.lobby_sizes.${queueForm.lobby_size}`) }}
                     </p>
-                    <span
-                        v-if="activeQueue?.reputation_pool === 'trusted_only' || queueForm.trusted_only"
-                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 text-[10px] font-black uppercase"
-                    >
-                        {{ t('reputation.pool_trusted_only_badge') }}
-                    </span>
-                    <span
-                        v-else-if="activeQueue?.reputation_pool === 'low' || isLowTrust"
-                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/15 text-red-500 text-[10px] font-black uppercase"
-                    >
-                        {{ t('reputation.pool_low_badge') }}
-                    </span>
+                    <div class="flex flex-wrap gap-1 pt-0.5">
+                        <span
+                            v-if="activeQueue?.reputation_pool === 'trusted_only' || queueForm.trusted_only"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 text-[10px] font-black uppercase"
+                        >
+                            {{ t('reputation.pool_trusted_only_badge') }}
+                        </span>
+                        <span
+                            v-else-if="activeQueue?.reputation_pool === 'low' || isLowTrust"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/15 text-red-500 text-[10px] font-black uppercase"
+                        >
+                            {{ t('reputation.pool_low_badge') }}
+                        </span>
+                        <span
+                            v-if="activeQueue?.strict_rank || queueForm.strict_rank"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-400 text-[10px] font-black uppercase"
+                        >
+                            {{ t('party.strict_rank_badge') }}
+                        </span>
+                    </div>
                 </div>
 
                 <button
@@ -346,6 +463,20 @@ const toggleQueue = () => {
                             />
                         </label>
 
+                        <div class="space-y-0.5">
+                            <label class="flex items-center justify-between cursor-pointer select-none">
+                                <span class="text-xs font-medium text-app-muted">{{ t('party.strict_rank_toggle') }}</span>
+                                <input
+                                    v-model="queueForm.strict_rank"
+                                    type="checkbox"
+                                    class="rounded bg-app-bg border-app-border text-blue-600 focus:ring-blue-500"
+                                />
+                            </label>
+                            <p class="text-[10px] text-app-muted/75 leading-snug">
+                                {{ t('party.strict_rank_hint') }}
+                            </p>
+                        </div>
+
                         <div
                             v-if="isLowTrust"
                             class="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-[11px] text-red-400 space-y-0.5"
@@ -385,6 +516,17 @@ const toggleQueue = () => {
                     >
                         {{ t('sidebar.matchmaking') }}
                     </button>
+
+                    <!-- Invite Players Into a Party -->
+                    <div
+                        v-if="canStartParty"
+                        class="pt-3 border-t border-app-border space-y-2"
+                    >
+                        <p class="text-[10px] font-black uppercase tracking-widest text-indigo-400">
+                            {{ t('party.play_with_friends') }}
+                        </p>
+                        <PartyInvitePicker :initial-filters="queueForm" />
+                    </div>
                 </template>
             </div>
         </div>
